@@ -37,6 +37,9 @@ export function FolhaAcademiaHoje({ ctx }) {
         <button class="v3-acad-op" role="radio" aria-checked={a.k === 'casa' ? 'true' : 'false'} data-a="acad-casa" onClick={() => escolhe('casa')}>
           <span class="ic">{ic.casa}</span><span class="t"><b>Em casa ou na rua</b><small>sem máquinas: o treino fica como está</small></span>
         </button>
+        {a.k === 'academia' && <button class="v3-acad-op add" data-a="acad-inventario" onClick={() => { ctx.fechaFolha(); ctx.abreInventario(); }}>
+          <span class="ic">{ic.lista}</span><span class="t"><b>As máquinas do {a.n}</b><small>{a.maquinas ? a.maquinas + ' marcadas · confirme o que tem' : 'marque o que tem'}</small></span>{ic.dir}
+        </button>}
         <button class="v3-acad-op add" data-a="acad-outra" onClick={() => { ctx.fechaFolha(); ctx.abreAcademias(); }}>
           <span class="ic">{ic.lupa}</span><span class="t"><b>Outra academia</b><small>procurar ou cadastrar</small></span>{ic.dir}
         </button>
@@ -58,6 +61,8 @@ function ItemDeAcademia({ ctx, x }) {
 
 /** SUA ACADEMIA: explicar a localização (uma vez), achar por perto e pelo nome, criar. */
 export function AcademiasV3({ ctx }) {
+  const inv = ctx.inventarioV3();
+  if (inv) return <InventarioV3 ctx={ctx} inv={inv} />;
   const v = ctx.academiasV3();
   if (!v) return null;
   if (v.passo === 'local') {
@@ -242,5 +247,34 @@ export function FolhaTipoDeCarga({ ctx, f }) {
         ))}
       </div>
     </Folha>
+  );
+}
+
+/** O INVENTÁRIO: o que já está marcado ali; "Tem" confirma, "Não" marca que não viu. */
+function InventarioV3({ ctx, inv }) {
+  return (
+    <>
+      <Cabecalho titulo={inv.nome} aoVoltar={ctx.fechaAcademias} />
+      <div class="v3-pad">
+        <p class="v3-acad-p">{inv.maquinas.length
+          ? 'Já marcado por quem treina aqui. Toque em Tem para confirmar, ou em Não se não viu. Só o que você usa já basta.'
+          : 'Nenhuma máquina marcada ainda. No treino, cada exercício oferece cadastrar a máquina em 10 segundos.'}</p>
+        {inv.maquinas.length > 0 && <p class="v3-acad-p"><b>Você confirmou {inv.confirmadas} de {inv.maquinas.length}</b></p>}
+        {inv.erro && <p class="v3-msg-e">{ic.atencao}<span>{inv.erro}</span></p>}
+        <div class="v3-acad-lst">
+          {inv.maquinas.map(m => (
+            <div class="v3-inv" key={m.id}>
+              <span class="ic">{ic.halter}</span>
+              <span class="t"><b>{m.n}{m.nova && <span class="v3-acad-selo">nova</span>}</b><small>{[m.eq, m.barra != null ? 'barra ' + String(m.barra).replace('.', ',') + ' kg' : null].filter(Boolean).join(' · ')}</small></span>
+              <span class="tg" role="group" aria-label={m.n}>
+                <button aria-pressed={m.marca === 'tem' ? 'true' : 'false'} data-a={'inv-tem-' + m.id} onClick={() => ctx.marcaMaquina(m.id, true)}>Tem</button>
+                <button aria-pressed={m.marca === 'nao' ? 'true' : 'false'} data-a={'inv-nao-' + m.id} onClick={() => ctx.marcaMaquina(m.id, false)}>Não</button>
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div class="v3-fim-curto" />
+    </>
   );
 }

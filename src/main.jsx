@@ -15291,6 +15291,38 @@ async function sobeMaquinasDaFila() {
   } finally { subindoMaquinas = false; }
 }
 
+/**
+ * O INVENTÁRIO (protótipo, "inventário"): as máquinas que quem treina ali já
+ * marcou. "Tem" confirma (de outra pessoa, tira o "nova"); "Não" marca "não vi
+ * mais". As marcas dela ficam no aparelho para a tela lembrar o que já tocou.
+ */
+const CHAVE_MARCAS_MAQ = 'lastro-marcas-maquinas';
+function marcasDeMaquina() { try { return JSON.parse(localStorage.getItem(CHAVE_MARCAS_MAQ) || '{}') || {}; } catch (e) { return {}; } }
+CTX.abreInventario = function () {
+  const a = academiaHoje(); if (!a || a.casa) return;
+  view.academias = { passo: 'inventario', academia: a.id, nome: a.n, busca: '', erro: null };
+  entraNoDestino('academias'); render();
+  atualizaMaquinas(a.id);
+};
+CTX.inventarioV3 = function () {
+  const v = view.academias; if (!v || v.passo !== 'inventario') return null;
+  const marcas = marcasDeMaquina();
+  const maqs = maquinasDaAcademia(v.academia).filter(function (m) { return m.situacao === 'ativa' && !m.unida_em; });
+  return { nome: v.nome, erro: v.erro, maquinas: maqs.map(function (m) {
+    return { id: m.id, n: m.apelido, nova: m.nova, eq: (EQUIPAMENTOS[m.equipamento] || {}).n || '', barra: m.barra, marca: marcas[m.id] || null, local: String(m.id).indexOf('local-') === 0 };
+  }), confirmadas: maqs.filter(function (m) { return marcas[m.id] === 'tem'; }).length };
+};
+CTX.marcaMaquina = async function (id, tem) {
+  const v = view.academias;
+  const marcas = marcasDeMaquina();
+  marcas[id] = tem ? 'tem' : 'nao';
+  try { localStorage.setItem(CHAVE_MARCAS_MAQ, JSON.stringify(marcas)); } catch (e) { /* ok */ }
+  render();
+  if (String(id).indexOf('local-') === 0) return;
+  const r = await NUVEM.confirma('maquina', id, tem ? 'confirma' : 'nao_vi');
+  if (!r.ok && v && view.academias === v) { v.erro = r.erro === 'rede' ? 'Sem internet: a marca fica no aparelho e vale quando a conexão voltar.' : r.msg; render(); }
+};
+
 /** "Qual Smith?": a escolha fica lembrada para aquela academia. */
 CTX.escolheMaquinaDoEx = function (key, maqId) {
   const a = academiaHoje(); if (!a || a.casa) return;

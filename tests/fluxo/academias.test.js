@@ -123,3 +123,19 @@ test('tipo de carga: o mesmo número lido de cada jeito, e trocar vale daqui em 
   assert.strictEqual(a.vJ('ctx.tiposDeCargaV3', 0, 10).tipos.filter(x => x.on)[0].k, 'barra');
   a.fechar();
 });
+
+test('inventário: lista as máquinas da academia e lembra o que ela marcou', async () => {
+  const a = await app();
+  a.E(`S.academias = escolheAcademia(null, { id: 'porao', n: 'Porão Iconiq' }, hojeISO(), Date.now());
+    ACAD.maq.porao = [{ id: 'm1', academia: 'porao', modelo: null, equipamento: 'smith', apelido: 'Smith de perna', quantidade: 1, foto: null, barra: 20,
+      passo: null, polia: null, peso_inicial: null, exercicios: [], situacao: 'ativa', nova: true, unida_em: null }];`);
+  a.v('ctx.abreInventario');
+  const i = a.vJ('ctx.inventarioV3');
+  assert.strictEqual(i.maquinas.length, 1);
+  assert.strictEqual(i.maquinas[0].eq, 'Smith');
+  await a.v('ctx.marcaMaquina', 'm1', true);
+  const j = a.vJ('ctx.inventarioV3');
+  assert.strictEqual(j.maquinas[0].marca, 'tem');
+  assert.strictEqual(j.confirmadas, 1);
+  a.fechar();
+});

@@ -104,3 +104,12 @@
 .v3-tipo-op .v { flex: none; display: grid; justify-items: end; gap: 2px; text-align: right; }
 .v3-tipo-op .v b { font: 800 16px/1 var(--f-titulo); }
 .v3-tipo-op .v small { font: var(--t-rotulo); color: var(--texto-2); white-space: nowrap; }
+.v3-inv { display: flex; align-items: center; gap: var(--e-5); min-height: 60px; padding: var(--e-3) var(--e-5); border-radius: var(--r-caixa); background: var(--superficie); box-shadow: inset 0 0 0 var(--fio-fino) var(--divisoria); }
+.v3-inv .ic { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--superficie-quieta); }
+.v3-inv .ic svg { width: 18px; height: 18px; }
+.v3-inv .t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.v3-inv .t b { font: 700 15px/1.25 var(--f-texto); }
+.v3-inv .t small { font: var(--t-rotulo); color: var(--texto-2); }
+.v3-inv .tg { flex: none; display: flex; gap: 6px; }
+.v3-inv .tg button { min-width: 52px; min-height: 44px; padding: 0 10px; border-radius: 999px; background: var(--superficie-quieta); color: var(--texto); font: 700 14px/1 var(--f-texto); }
+.v3-inv .tg button[aria-pressed="true"] { background: var(--texto); color: var(--superficie); }
