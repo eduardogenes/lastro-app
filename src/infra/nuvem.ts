@@ -232,6 +232,28 @@ async function apaga(bucket: string, partes: string[]): Promise<Resultado<true>>
   return { ok: true, v: true };
 }
 
+/**
+ * GET (sem corpo) ou chamada de função (POST com corpo) com o token da pessoa.
+ * 404 (tabela ou função ainda não criada) vira falha de servidor: quem chama
+ * segue sem a academia, como antes.
+ */
+async function rpcOuGet<T = Record<string, unknown>[]>(caminho: string, corpo?: Record<string, unknown>): Promise<Resultado<T>> {
+  const t = await token();
+  if (!t.ok) return t;
+  try {
+    const r = await chama(caminho, corpo
+      ? { method: 'POST', headers: { Authorization: 'Bearer ' + t.v.token }, body: JSON.stringify(corpo) }
+      : { method: 'GET', headers: { Authorization: 'Bearer ' + t.v.token } });
+    if (r.status === 401) return falha('auth', 'a sessão expirou, entre de novo');
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({})) as { message?: string };
+      return falha('servidor', (j && j.message) || ('indisponível (' + r.status + ')'));
+    }
+    const txt = await r.text();
+    return { ok: true, v: (txt ? JSON.parse(txt) : null) as T };
+  } catch (e) { return falha('rede', 'sem conexão'); }
+}
+
 export const NUVEM = {
   /**
    * O relatório da sonda de tela (`src/ui/sonda.js`). Vai como arquivo para a
@@ -336,6 +358,38 @@ export const NUVEM = {
       const l = await r.json();
       return { ok: true, v: Array.isArray(l) ? l as ItemDaEquipe[] : [] };
     } catch (e) { return falha('rede', 'sem conexão'); }
+  },
+
+  /**
+   * ACADEMIAS E MÁQUINAS (Fase E): a camada coletiva. Ler é direto nas tabelas;
+   * gravar é só pelas funções do banco (`rpc`), que registram a edição. O
+   * ponto de "perto de mim" vai na chamada e não é gravado.
+   */
+  async academiasPerto(lat: number, lng: number, raio = 5000): Promise<Resultado<Record<string, unknown>[]>> {
+    return rpcOuGet('/rest/v1/rpc/academias_perto', { p_lat: lat, p_lng: lng, p_raio_m: raio });
+  },
+  async buscaAcademias(nome: string): Promise<Resultado<Record<string, unknown>[]>> {
+    const q = String(nome || '').trim().replace(/[%*,()]/g, ' ').slice(0, 60);
+    if (q.length < 2) return { ok: true, v: [] };
+    return rpcOuGet('/rest/v1/academia?select=id,nome,bairro,cidade,lat,lng,situacao,nova,unida_em&nome=ilike.*' + encodeURIComponent(q) + '*&order=nome&limit=20');
+  },
+  async maquinasDa(academia: string): Promise<Resultado<Record<string, unknown>[]>> {
+    return rpcOuGet('/rest/v1/maquina?select=*&academia=eq.' + encodeURIComponent(academia) + '&order=apelido');
+  },
+  async academiaCria(a: { nome: string; bairro?: string; cidade?: string; lat: number | null; lng: number | null }): Promise<Resultado<string>> {
+    return rpcOuGet('/rest/v1/rpc/academia_cria', { p_nome: a.nome, p_bairro: a.bairro || '', p_cidade: a.cidade || '', p_lat: a.lat, p_lng: a.lng }) as Promise<Resultado<string>>;
+  },
+  async academiaEdita(id: string, campos: Record<string, unknown>): Promise<Resultado<unknown>> {
+    return rpcOuGet('/rest/v1/rpc/academia_edita', { p_id: id, p_campos: campos });
+  },
+  async maquinaCria(academia: string, equipamento: string, apelido: string, campos: Record<string, unknown>): Promise<Resultado<string>> {
+    return rpcOuGet('/rest/v1/rpc/maquina_cria', { p_academia: academia, p_equipamento: equipamento, p_apelido: apelido, p_campos: campos }) as Promise<Resultado<string>>;
+  },
+  async maquinaEdita(id: string, campos: Record<string, unknown>): Promise<Resultado<unknown>> {
+    return rpcOuGet('/rest/v1/rpc/maquina_edita', { p_id: id, p_campos: campos });
+  },
+  async confirma(alvoTipo: 'academia' | 'maquina', alvo: string, tipo: 'confirma' | 'nao_vi' | 'errado', nota?: string): Promise<Resultado<unknown>> {
+    return rpcOuGet('/rest/v1/rpc/confirma', { p_alvo_tipo: alvoTipo, p_alvo: alvo, p_tipo: tipo, p_nota: nota || '' });
   },
 
   /** Os registros do assistente ainda não aplicados (H5), o mais antigo primeiro. */
