@@ -91,3 +91,18 @@ test('a lista do treino marca o par', async () => {
   assert.strictEqual(l.exercicios[3].par, null);
   a.fechar();
 });
+
+test('A2.6: o bloco do Hoje mostra a ordem, com o par numa linha só', async () => {
+  const a = await app();
+  assert.strictEqual(a.E("JSON.stringify(ordemDoHoje('E'))"), 'null', 'sem par, o bloco segue como era');
+  a.E('S.prog.E.ex[4].bi = 1;');
+  const o = JSON.parse(a.E("JSON.stringify(ordemDoHoje('E'))"));
+  const n = a.E('S.prog.E.ex.length');
+  assert.strictEqual(o.itens.length, n - 1, 'o par ocupa uma linha');
+  const p = o.itens.filter(function (x) { return x.par != null; });
+  assert.strictEqual(p.length, 1);
+  assert.strictEqual(p[0].par, 1);
+  assert.strictEqual(p[0].n, a.E('nomeEx(S.prog.E.ex[4].id)') + ' ↔ ' + a.E('nomeEx(S.prog.E.ex[5].id)'));
+  assert.strictEqual(o.resumo, n + ' exercícios em ' + (n - 1) + ' blocos');
+  a.fechar();
+});

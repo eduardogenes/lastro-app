@@ -40,7 +40,10 @@ function Momento({ ctx, h }) {
         <Saida data-a="comeca-programa-ver" onClick={ctx.abreProgramas}>Ver o programa</Saida></div></>;
   } else if (b.k === 'treino' || b.k === 'aula') {
     // "hoje não vou" abre o tipo do dia: diz o efeito antes do toque (a comida de descanso)
-    acoes = <><Acoes><Botao data-a="hoje-comeca" onClick={ctx.abreTreinoDeHoje}>{b.k === 'aula' ? 'Fiz a aula' : 'Começar'} {ic.seta}</Botao></Acoes>
+    acoes = <>{b.ordem && <ul class="v3-ordem" data-a="hoje-ordem" aria-label={b.ordem.resumo}>
+        {b.ordem.itens.map((x, i) => <li key={i}>{x.par != null && <i aria-label={'Par ' + x.par + ':'}>{ic.gira}{x.par}</i>}<span>{x.n}</span></li>)}
+      </ul>}
+      <Acoes><Botao data-a="hoje-comeca" onClick={ctx.abreTreinoDeHoje}>{b.k === 'aula' ? 'Fiz a aula' : 'Começar'} {ic.seta}</Botao></Acoes>
       <div class="v3-saidas">
         {b.marco && <Saida data-a="hoje-ver-programa" onClick={ctx.abreProgramas}>Ver o programa</Saida>}
         <Saida data-a="hoje-nao-treino" onClick={() => ctx.abreFolha({ k: 'dia' })}>{b.k === 'aula' ? 'Hoje não vou' : 'Hoje não vou treinar'}</Saida>

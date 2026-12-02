@@ -14738,6 +14738,28 @@ CTX.registraTextoV3 = async function (texto) {
   return fez.length ? 'Guardado: ' + fez.join(', ') + '.' : 'Já estava guardado.';
 };
 
+/**
+ * A ORDEM DO TREINO no bloco do Hoje (A2.6, protótipo do bi-set de 24/11, "No
+ * Hoje"): cada exercício sozinho numa linha e cada par numa linha só, "A ↔ B",
+ * com o número do par. Só aparece quando o treino tem par: sem par, o bloco
+ * continua como era (séries e tempo).
+ */
+function ordemDoHoje(d) {
+  const t = treino(d);
+  if (!t || !t.ex || !t.ex.length) return null;
+  const P = paresDe(d);
+  if (!P.pares.length) return null;
+  const out = [];
+  t.ex.forEach(function (sl, i) {
+    const p = P.de[i];
+    if (p && i === p.b) return;
+    if (p && !p.separado) out.push({ par: p.n, n: nomeEx(sl.id) + ' ↔ ' + nomeEx(t.ex[p.b].id) });
+    else if (p) { out.push({ n: nomeEx(sl.id) }); out.push({ n: nomeEx(t.ex[p.b].id) }); }
+    else out.push({ n: nomeEx(sl.id) });
+  });
+  const blocos = out.length;
+  return { itens: out, resumo: t.ex.length + ' exercícios em ' + blocos + ' blocos' };
+}
 /** A pergunta da noite: depois das 20h, refeições que passaram sem resposta. */
 const HORA_DA_PERGUNTA = 20 * 60;
 CTX.hojeV3 = function () {
@@ -14808,7 +14830,8 @@ CTX.hojeV3 = function () {
                 : (H.sessao.nome ? H.sessao.nome + '. ' : '') +
                   (treino(cartao.dia) ? treino(cartao.dia).ex.reduce(function (n, ex) { return n + setsFor(ex); }, 0) + ' séries' +
                     ', perto de ' + estimativa + '.' : ''),
-              sub: cartao.k === 'aula' ? (l ? 'hoje, ' + l.t.replace(':', 'h') : 'hoje') : (treino(cartao.dia) ? treino(cartao.dia).ex.reduce(function (n, ex) { return n + setsFor(ex); }, 0) + ' séries' : '') };
+              sub: cartao.k === 'aula' ? (l ? 'hoje, ' + l.t.replace(':', 'h') : 'hoje') : (treino(cartao.dia) ? treino(cartao.dia).ex.reduce(function (n, ex) { return n + setsFor(ex); }, 0) + ' séries' : ''),
+              ordem: cartao.k === 'treino' ? ordemDoHoje(cartao.dia) : null };
   } else if (comOn && agoraMin >= HORA_DA_PERGUNTA && passaram && !respondido) {
     // de noite, a pergunta do dia vem antes da próxima refeição (o protótipo)
     bloco = { k: 'noite', cor: 'corpo', quando: passaram + (passaram === 1 ? ' refeição ficou' : ' refeições ficaram') + ' sem resposta',

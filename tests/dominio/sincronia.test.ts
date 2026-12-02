@@ -256,6 +256,34 @@ test('a sessão aberta no celular não some porque o notebook gravou depois', ()
   assert.ok(funde(celular, notebook, T0 + DIA).estado.sessao);
 });
 
+test('A2.7: "separar hoje" em dois aparelhos na mesma sessão converge para o toque mais novo', () => {
+  // Os dois aparelhos com a mesma sessão aberta. O celular separou o par do
+  // tríceps às 9h05; o notebook, sem ter visto, separou o da rosca às 9h10.
+  // A sessão é um documento: vence a inteira mais nova, nos dois sentidos, e
+  // o par do celular volta a ser par (só hoje; nada do programa muda).
+  const base = { day: 'SB', inicio: T0, ultima: T0, sid: T0, pausas: [], pulados: [] };
+  const sCel = Object.assign({}, base, { separar: ['triceps-testa'] }) as unknown as Estado['sessao'];
+  const sNote = Object.assign({}, base, { separar: ['rosca-scott'] }) as unknown as Estado['sessao'];
+  const celular = comCarimbos(T0 + 300000, { sessao: T0 + 300000 }, { sessao: sCel });
+  const notebook = comCarimbos(T0 + 600000, { sessao: T0 + 600000 }, { sessao: sNote });
+  [funde(celular, notebook, T0 + 700000).estado, funde(notebook, celular, T0 + 700000).estado].forEach(function (r) {
+    const s = r.sessao as unknown as { sid: number; separar: string[] };
+    assert.strictEqual(s.sid, T0, 'a sessão é a mesma');
+    assert.deepStrictEqual(s.separar, ['rosca-scott'], 'vale o toque mais novo, igual nos dois aparelhos');
+  });
+});
+
+test('A2.7: desfazer o "separar" num aparelho não é desfeito pelo outro, que ainda o tinha', () => {
+  const base = { day: 'SB', inicio: T0, ultima: T0, sid: T0, pausas: [], pulados: [] };
+  const antes = Object.assign({}, base, { separar: ['triceps-testa'] }) as unknown as Estado['sessao'];
+  const junto = Object.assign({}, base, { separar: [] }) as unknown as Estado['sessao'];
+  const velho = comCarimbos(T0 + 300000, { sessao: T0 + 300000 }, { sessao: antes });
+  const novo = comCarimbos(T0 + 600000, { sessao: T0 + 600000 }, { sessao: junto });
+  [funde(velho, novo, T0 + 700000).estado, funde(novo, velho, T0 + 700000).estado].forEach(function (r) {
+    assert.deepStrictEqual((r.sessao as unknown as { separar: string[] }).separar, [], 'o par segue junto');
+  });
+});
+
 test('documento sem carimbo dos dois lados desempata pelo estado inteiro', () => {
   const velho = comCarimbos(T0 - DIA, {}, { prog: { A: { name: 'velho', tag: '', ex: [] } } });
   const novo = comCarimbos(T0, {}, { prog: { A: { name: 'novo', tag: '', ex: [] } } });
