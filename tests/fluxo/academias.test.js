@@ -109,3 +109,17 @@ test('cadastro rápido: a máquina vale na hora com id provisório, e a série a
   assert.strictEqual(a.S().academias.escolhas.porao[f.key], 'uuid-real');
   a.fechar();
 });
+
+test('tipo de carga: o mesmo número lido de cada jeito, e trocar vale daqui em diante', async () => {
+  const a = await app();
+  a.v('go', 'E');
+  const t = a.vJ('ctx.tiposDeCargaV3', 0, 32.5);
+  assert.strictEqual(t.tipos.length, 7);
+  const barra = t.tipos.filter(x => x.k === 'barra')[0];
+  assert.strictEqual(barra.un, '= 85 kg', '32,5 por lado mais a barra de 20');
+  const lado = t.tipos.filter(x => x.k === 'lado')[0];
+  assert.strictEqual(lado.un, '= 65 em anilhas');
+  await a.v('ctx.trocaTipoDeCargaV3', 0, 'barra');
+  assert.strictEqual(a.vJ('ctx.tiposDeCargaV3', 0, 10).tipos.filter(x => x.on)[0].k, 'barra');
+  a.fechar();
+});

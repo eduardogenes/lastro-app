@@ -225,3 +225,22 @@ export function FolhaMaquinaRapida({ ctx, f }) {
     </Folha>
   );
 }
+
+/** COMO A CARGA É LIDA: o mesmo número de cada jeito; trocar vale daqui em diante. */
+export function FolhaTipoDeCarga({ ctx, f }) {
+  const t = ctx.tiposDeCargaV3(f.i, f.valor);
+  if (!t) return null;
+  return (
+    <Folha titulo="Como a carga é lida" sub={t.n + '. O mesmo ' + t.valor + ' lido de cada jeito: muda o total e o passo de subir; o que você já registrou não muda.'} aoFechar={() => ctx.fechaFolha()}>
+      <div class="v3-acad-lst" role="radiogroup" aria-label="Tipo de carga">
+        {t.tipos.map(x => (
+          <button key={x.k} class="v3-acad-op v3-tipo-op" role="radio" aria-checked={x.on ? 'true' : 'false'} data-a={'tipo-' + x.k}
+                  onClick={() => { ctx.trocaTipoDeCargaV3(f.i, x.k); ctx.fechaFolha(); }}>
+            <span class="t"><b>{x.nome}</b><small>{x.ajuda}</small></span>
+            <span class="v"><b>{x.mostra}</b><small>{x.un}</small></span>
+          </button>
+        ))}
+      </div>
+    </Folha>
+  );
+}

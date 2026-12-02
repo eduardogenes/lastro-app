@@ -162,6 +162,7 @@ function Serie({ ctx, f }) {
         <button data-a="mudar-ex" onClick={() => ctx.abreFolha({ k: 'mudarEx', i: f.i })}>Mudar</button>
         <button data-a="ja-fiz-mais" onClick={ctx.abrePorEmDia}>Já fiz mais do que anotei</button>
         <button data-a="historico-ex" onClick={() => ctx.abreExercicioV3(f.dia, f.i)}>Histórico</button>
+        {comCarga && <button data-a="tipo-carga" onClick={() => ctx.abreFolha({ k: 'tipoDeCarga', i: f.i, valor: carga })}>Tipo de carga</button>}
       </>}>
       <MidiaDaSerie ctx={ctx} m={f.midia} />
       <h1 class="v3-serie-n" tabindex="-1">{ex.n}</h1>

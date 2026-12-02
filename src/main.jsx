@@ -6942,6 +6942,26 @@ function numeroDoCampo(v) {
   const n = parseFloat(t);
   return isFinite(n) && n > 0 ? n : undefined;
 }
+/**
+ * COMO A CARGA É LIDA (E6; protótipo, "tipo de carga"): os tipos, cada um com o
+ * que significa e o mesmo número lido de cada jeito. Trocar vale daqui em
+ * diante: o que já foi registrado não muda (o rótulo diz como ler; o app nunca
+ * converte).
+ */
+CTX.tiposDeCargaV3 = function (i, valor) {
+  const d = view.day, ex = treino(d) && treino(d).ex[i];
+  if (!ex) return null;
+  const atual = cargaTipo(logKey(d, i), ex);
+  const v = Number(valor) > 0 ? Number(valor) : 20;
+  const num = function (n) { return fmtNum(Math.round(n * 10) / 10).replace('.', ','); };
+  return { n: ex.n, valor: num(v), tipos: Object.keys(CARGAS).map(function (t) {
+    const c = CARGAS[t];
+    const total = c.barra ? '= ' + num(v * 2 + c.barra) + ' kg' : c.dobra ? '= ' + num(v * 2) + ' ' + (c.total || 'no total') : null;
+    return { k: t, nome: c.nome.charAt(0).toUpperCase() + c.nome.slice(1), ajuda: c.ajuda, on: t === atual,
+             mostra: (t === 'corpo' ? '+' : '') + num(v), un: total || (t === 'assist' ? 'de ajuda' : 'kg') };
+  }) };
+};
+CTX.trocaTipoDeCargaV3 = function (i, t) { if (CARGAS[t]) return setCarga(i, t); };
 async function setCarga(i, t) {
   const key = logKey(view.day, i);
   const ex = treino(view.day).ex[i];
