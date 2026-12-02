@@ -40,6 +40,10 @@ test('um artefato só, sem dependência de runtime', async () => {
     // O crédito exigido pela licença das imagens é um LINK (Ajustes › Sobre):
     // a pessoa toca e abre; o app nunca busca nada nele.
     .filter(function (u) { return u !== 'https://repdb.co'; })
+    // O mapa da academia (Fase E) são ladrilhos do OpenStreetMap, carregados só
+    // na tela de criar academia; sem rede, o mapa fica vazio e criar segue. O
+    // crédito exigido é um LINK para a página de direitos.
+    .filter(function (u) { return !/^https:\/\/(tile\.openstreetmap\.org\/|www\.openstreetmap\.org\/copyright$)/.test(u); })
     .filter(nuvemDeDados);
   assert.deepStrictEqual(urls, [], 'nenhum endereço além da fonte e da nuvem');
   assert.ok(!/<script[^>]*\ssrc=/.test(HTML), 'nenhum script buscado à parte');

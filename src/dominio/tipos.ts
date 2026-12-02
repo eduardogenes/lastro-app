@@ -839,6 +839,8 @@ export interface Estado {
    * carrega junto sem mexer (`dominio/programas.ts`).
    */
   programas?: import('./programas').Programas | null;
+  /** A parte pessoal das academias (Fase E; dominio/academias.ts, `AcademiasDaPessoa`). */
+  academias?: import('./academias').AcademiasDaPessoa | null;
 
   // ---- o que a fusão com a nutrição trouxe ----
 

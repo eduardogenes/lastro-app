@@ -708,7 +708,12 @@ export const DOCUMENTOS = [
   // são o ativo. O build 13 não o conhece: ele o carrega junto do estado do
   // lado que vence, sem carimbo, e por isso a fusão daqui decide pelo carimbo
   // deste lado (o do 13 chega sem carimbo para ele).
-  'programas'
+  'programas',
+  // A parte PESSOAL das academias (Fase E): a academia de hoje, as que ela
+  // frequenta, a máquina escolhida por exercício em cada academia e os ajustes
+  // dela em cada máquina. Pequeno, editado à mão, decidido inteiro. O build
+  // anterior não o conhece e o carrega no clone do lado que vence.
+  'academias'
 ] as const;
 export type Documento = typeof DOCUMENTOS[number];
 const TREINO = ['prog', 'progTreinador', 'rot'] as const;

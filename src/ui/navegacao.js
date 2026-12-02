@@ -112,6 +112,8 @@ export function camadasAbertas(view, passoInicial) {
   if (view.noTempo) c.push('noTempo');
   // A proposta do treinador (H2) abre do Hoje ou do Plano; a revisão abre dela.
   if (view.proposta) c.push('proposta');
+  // "Sua academia" (Fase E): achar e criar, do Hoje ou do treino.
+  if (view.academias) c.push('academias');
   // A revisão do treinador abre da Prescrição, acima de qualquer lugar.
   if (view.revisao) c.push('revisao');
   if (view.protocolo) c.push('protocolo');

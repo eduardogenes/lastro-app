@@ -71,6 +71,7 @@ import {
   lapidesDoApagamento, uneLapides, uneDiasDeComida, DOCUMENTOS, valorDoDocumento, TETO, TETO_PEDIDOS, chaveDeCatalogo, chaveDeApelido
 } from './dominio/sincronia';
 import { NUVEM } from './infra/nuvem';
+import { academiaDeHoje, escolheAcademia, lerAcademia, lerMaquina, distanciaM, distanciaDita } from './dominio/academias';
 import { propostasDa, propostaAberta, propostaNoHoje, idadeEmDias, naFila, semConfirmada, situacaoDaDecisao, programaMudouDesde, seloDaSituacao } from './dominio/caixa';
 import * as FOTO from './infra/fotos';
 import * as CORPO from './infra/corpo';
@@ -3017,7 +3018,7 @@ const CTX = {
   emTelaCheia: function () {
     return !!(passoInicial() || view.prog || view.retro || view.add || view.sessao || view.hist ||
               view.protocolo || view.comparar || view.evolucao || view.medida || view.medidas || view.galeria || view.diaAberto || view.ajuste || view.camera ||
-              view.ajustes || view.agentes || view.modoSessao || view.porEmDia || view.proposta || view.revisao || view.programas || view.fotos || view.noTempo || view.naMesmaData || view.progressao || view.responderDias);
+              view.ajustes || view.agentes || view.modoSessao || view.porEmDia || view.academias || view.proposta || view.revisao || view.programas || view.fotos || view.noTempo || view.naMesmaData || view.progressao || view.responderDias);
   },
 
 
@@ -9059,6 +9060,7 @@ const FECHA_CAMADA = {
   comparar:  function () { CTX.fechaComparar(); },
   revisao:   function () { CTX.fechaRevisao(); },
   proposta:  function () { CTX.fechaProposta(); },
+  academias: function () { CTX.fechaAcademias(); },
   evolucao:  function () { CTX.fechaEvolucao(); },
   medida:    function () { CTX.fechaMedida(); },
   medidas:   function () { CTX.fechaMedidas(); },
@@ -15156,6 +15158,149 @@ CTX.fechaAjustes = function () {
   // desenha, depois rola: ver `fechaModoDeSessao`
   render();
   saiDoDestino('ajustes');
+};
+
+// ---------- ACADEMIAS E MÁQUINAS (Fase E; protótipo G8AiesYv58NPRhijxQza68) ----------
+// A parte pessoal mora no estado (`S.academias`, documento da sincronia): a de
+// hoje, as que ela frequenta, as escolhas de máquina e os ajustes. A coletiva
+// (academias e máquinas de todos) vem do banco e fica copiada no aparelho, para
+// o treino abrir sem internet. Sem academia, tudo funciona como antes.
+const CHAVE_ACADEMIAS = 'lastro-academias';
+const ACAD = (function () {
+  try { const v = JSON.parse(localStorage.getItem(CHAVE_ACADEMIAS) || '{}'); return { maq: v.maq && typeof v.maq === 'object' ? v.maq : {} }; }
+  catch (e) { return { maq: {} }; }
+})();
+function guardaAcad() { try { localStorage.setItem(CHAVE_ACADEMIAS, JSON.stringify(ACAD)); } catch (e) { /* sem espaço: segue em memória */ } }
+/** As máquinas da academia (cópia do aparelho), e relê do banco quando dá. */
+function maquinasDaAcademia(id) { return (ACAD.maq[id] || []).map(lerMaquina).filter(Boolean); }
+async function atualizaMaquinas(id) {
+  if (!id || desligado || !NUVEM.sessao()) return;
+  const r = await NUVEM.maquinasDa(id);
+  if (r.ok && Array.isArray(r.v)) { ACAD.maq[id] = r.v; guardaAcad(); render(); }
+}
+function academiaHoje() { return academiaDeHoje(S.academias, hojeISO()); }
+/** A linha do Hoje e do treino: "no Porão Iconiq", ou o convite para escolher. */
+CTX.academiaDeHojeV3 = function () {
+  const a = academiaHoje();
+  if (!a) return { k: 'nenhuma' };
+  if (a.casa) return { k: 'casa', n: 'em casa ou na rua' };
+  return { k: 'academia', id: a.id, n: a.n, escolhida: a.escolhida, maquinas: maquinasDaAcademia(a.id).filter(function (m) { return m.situacao === 'ativa'; }).length };
+};
+/** A folha "Onde você treina hoje?": as dela, "em casa", e "outra academia". */
+CTX.academiasDaPessoaV3 = function () {
+  const m = (S.academias && S.academias.minhas) || {};
+  const a = academiaHoje();
+  return Object.keys(m).sort(function (x, y) { return m[y].ultima - m[x].ultima; }).map(function (id) {
+    return { id: id, n: m[id].n, vezes: m[id].vezes, ultima: ddmmDe(m[id].ultima), on: !!(a && a.id === id) };
+  });
+};
+CTX.escolheAcademiaHoje = function (id) {
+  const m = (S.academias && S.academias.minhas) || {};
+  if (id !== 'casa' && !m[id]) return;
+  S.academias = escolheAcademia(S.academias, id === 'casa' ? 'casa' : { id: id, n: m[id].n }, hojeISO(), Date.now());
+  queueSave(); render();
+  if (id !== 'casa') atualizaMaquinas(id);
+};
+// "Sua academia": a tela de achar (perto de mim e pelo nome) e a de criar.
+const CHAVE_LOCAL_EXPLICADO = 'lastro-local-explicado';
+CTX.abreAcademias = function () {
+  let explicado = false;
+  try { explicado = !!localStorage.getItem(CHAVE_LOCAL_EXPLICADO); } catch (e) { explicado = false; }
+  view.academias = { passo: explicado ? 'lista' : 'local', ponto: null, perto: null, busca: '', achadas: null, erro: null, criar: null };
+  entraNoDestino('academias'); render();
+  if (explicado) CTX.pedeLocalizacao(true);
+};
+CTX.fechaAcademias = function () { if (!view.academias) return; view.academias = null; render(); saiDoDestino('academias'); };
+/** Pede a localização (uma vez por toque). Negar não trava: a busca pelo nome segue. */
+CTX.pedeLocalizacao = function (silencioso) {
+  const v = view.academias; if (!v) return;
+  try { localStorage.setItem(CHAVE_LOCAL_EXPLICADO, '1'); } catch (e) { /* ok */ }
+  v.passo = v.passo === 'local' ? 'lista' : v.passo;
+  if (!navigator.geolocation) { v.erro = 'Este aparelho não dá a localização. Procure pelo nome.'; render(); return; }
+  v.localizando = true; render();
+  navigator.geolocation.getCurrentPosition(async function (pos) {
+    if (view.academias !== v) return;
+    v.localizando = false;
+    v.ponto = { lat: Math.round(pos.coords.latitude * 1e4) / 1e4, lng: Math.round(pos.coords.longitude * 1e4) / 1e4 };
+    const r = await NUVEM.academiasPerto(v.ponto.lat, v.ponto.lng);
+    if (view.academias !== v) return;
+    v.perto = r.ok ? (r.v || []) : [];
+    if (!r.ok) v.erro = r.erro === 'rede' ? 'Sem internet: as academias aparecem quando a conexão voltar.' : r.msg;
+    render();
+  }, function () {
+    if (view.academias !== v) return;
+    v.localizando = false;
+    if (!silencioso) v.erro = 'Sem a localização. Procure pelo nome; ao criar, arraste o mapa até a academia.';
+    render();
+  }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+};
+/** "Procurar só pelo nome": sem pedir a localização. */
+CTX.pedeLocalizacaoNao = function () {
+  const v = view.academias; if (!v) return;
+  try { localStorage.setItem(CHAVE_LOCAL_EXPLICADO, '1'); } catch (e) { /* ok */ }
+  v.passo = 'lista'; render();
+};
+let buscaAcadTimer = 0;
+CTX.buscaAcademia = function (texto) {
+  const v = view.academias; if (!v) return;
+  v.busca = String(texto || '');
+  clearTimeout(buscaAcadTimer);
+  buscaAcadTimer = setTimeout(async function () {
+    const r = await NUVEM.buscaAcademias(v.busca);
+    if (view.academias !== v) return;
+    v.achadas = r.ok ? (r.v || []) : [];
+    render();
+  }, 300);
+};
+function itemDeAcademia(l, ponto) {
+  const a = lerAcademia(l);
+  if (!a) return null;
+  const dist = typeof l.distancia_m === 'number' ? l.distancia_m : (ponto && a.lat != null && a.lng != null ? distanciaM(ponto, { lat: a.lat, lng: a.lng }) : null);
+  return { id: a.id, n: a.nome, onde: [dist != null ? distanciaDita(dist) : null, a.bairro, a.cidade].filter(Boolean).join(' · '),
+           maquinas: typeof l.maquinas === 'number' ? l.maquinas : null, nova: a.nova, fechou: a.situacao === 'fechou' };
+}
+CTX.academiasV3 = function () {
+  const v = view.academias; if (!v) return null;
+  const perto = (v.perto || []).map(function (l) { return itemDeAcademia(l, v.ponto); }).filter(Boolean);
+  const achadas = (v.achadas || []).map(function (l) { return itemDeAcademia(l, v.ponto); }).filter(Boolean);
+  let parecidas = [];
+  if (v.criar && v.criar.lat != null) {
+    parecidas = (v.perto || []).map(lerAcademia).filter(function (a) { return a && a.lat != null && distanciaM(v.criar, { lat: a.lat, lng: a.lng }) <= 1000; })
+      .map(function (a) { return { id: a.id, n: a.nome, onde: distanciaDita(distanciaM(v.criar, { lat: a.lat, lng: a.lng })) + ' do alfinete' + (a.bairro ? ' · ' + a.bairro : '') }; });
+  }
+  return { passo: v.passo, ponto: v.ponto, localizando: !!v.localizando, perto: v.perto ? perto : null, busca: v.busca, achadas: v.achadas ? achadas : null,
+           erro: v.erro, criar: v.criar, parecidas: parecidas, criando: !!v.criando };
+};
+/** Escolher uma academia achada: entra na lista dela e vira a de hoje. */
+CTX.escolheAcademiaAchada = function (id, nome) {
+  S.academias = escolheAcademia(S.academias, { id: id, n: nome }, hojeISO(), Date.now());
+  queueSave();
+  CTX.fechaAcademias();
+  atualizaMaquinas(id);
+  toast('Treinando no ' + nome + ' hoje.');
+};
+CTX.comecaCriarAcademia = function () {
+  const v = view.academias; if (!v) return;
+  const p = v.ponto || { lat: -3.7319, lng: -38.5267 };
+  v.criar = { nome: v.busca.trim(), bairro: '', lat: p.lat, lng: p.lng, semPonto: !v.ponto };
+  v.passo = 'criar'; render();
+};
+CTX.campoDaAcademiaNova = function (k, val) { const v = view.academias; if (v && v.criar) v.criar[k] = val; };
+CTX.moveAlfinete = function (lat, lng) {
+  const v = view.academias; if (!v || !v.criar) return;
+  v.criar.lat = lat; v.criar.lng = lng; v.criar.semPonto = false; render();
+};
+CTX.criaAcademia = async function () {
+  const v = view.academias; if (!v || !v.criar || v.criando) return;
+  const nome = String(v.criar.nome || '').trim();
+  if (nome.length < 2) { v.erro = 'Dê um nome à academia.'; render(); return; }
+  if (!NUVEM.sessao()) { v.erro = 'Para criar academia, entre na sua conta (Ajustes).'; render(); return; }
+  v.criando = true; v.erro = null; render();
+  const r = await NUVEM.academiaCria({ nome: nome, bairro: v.criar.bairro, lat: v.criar.semPonto ? null : v.criar.lat, lng: v.criar.semPonto ? null : v.criar.lng });
+  if (view.academias !== v) return;
+  v.criando = false;
+  if (!r.ok || typeof r.v !== 'string') { v.erro = r.ok ? 'Não deu para criar agora.' : r.erro === 'rede' ? 'Sem internet: criar academia precisa de conexão. Tente de novo quando voltar.' : r.msg; render(); return; }
+  CTX.escolheAcademiaAchada(r.v, nome);
 };
 
 // ---------- A CAIXA DE PROPOSTAS (H2/H3; protótipo FBzFae3KG6746yTThVMwzF) ----------

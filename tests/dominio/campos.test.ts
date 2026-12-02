@@ -162,6 +162,12 @@ const TEXTO: Record<string, string> = {
     'etiqueta da refeição ("pré-treino") — é texto, e é cadastro',
   'src/ui/v3/telas/comida.jsx · alimento-nome':
     'nome do alimento no visual novo — é texto, e é cadastro',
+  'src/ui/v3/telas/academias.jsx · acad-nome':
+    'nome da academia nova (Fase E) — é nome, e é cadastro',
+  'src/ui/v3/telas/academias.jsx · acad-bairro':
+    'bairro da academia nova, opcional — é texto',
+  'src/ui/v3/telas/academias.jsx · acad-busca':
+    'busca de academia pelo nome — busca é do sistema, como a de alimento',
   'src/ui/v3/telas/diaaberto.jsx · lanca-nome':
     'nome do treino avulso no visual novo — o mesmo caso do de baixo: é texto',
 };

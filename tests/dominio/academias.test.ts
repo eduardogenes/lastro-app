@@ -2,7 +2,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert';
 import {
-  cargaDaMaquina, distanciaDita, distanciaM, lerAcademia, lerMaquina, maquinasQueServem, referenciaDeCarga,
+  academiaDeHoje, escolheAcademia, cargaDaMaquina, distanciaDita, distanciaM, lerAcademia, lerMaquina, maquinasQueServem, referenciaDeCarga,
   resolveExercicio, resolveId, type Maquina, type Modelo
 } from '../../src/dominio/academias';
 
@@ -71,4 +71,19 @@ test('as linhas do banco viram objetos (numeric chega como texto)', () => {
   const a = lerAcademia({ id: 'a', nome: 'Porão', lat: '-3.7261', lng: '-38.4987', situacao: 'fechou' });
   assert.ok(a && a.lat === -3.7261 && a.situacao === 'fechou' && a.nova);
   assert.strictEqual(lerMaquina({}), null);
+});
+
+test('a academia de hoje: a escolhida hoje, senão a última sugerida; "em casa" vale só no dia', () => {
+  assert.strictEqual(academiaDeHoje(null, '2026-12-02'), null, 'sem academia, como sempre');
+  let p = escolheAcademia(null, { id: 'porao', n: 'Porão Iconiq' }, '2026-12-01', 1000);
+  p = escolheAcademia(p, { id: 'iron', n: 'Ironberg' }, '2026-12-01', 2000);
+  p = escolheAcademia(p, { id: 'porao', n: 'Porão Iconiq' }, '2026-12-01', 3000);
+  assert.strictEqual(p.minhas!.porao.vezes, 2);
+  assert.deepStrictEqual(academiaDeHoje(p, '2026-12-01'), { id: 'porao', n: 'Porão Iconiq', escolhida: true });
+  assert.deepStrictEqual(academiaDeHoje(p, '2026-12-02'), { id: 'porao', n: 'Porão Iconiq', escolhida: false }, 'no dia seguinte, a última vem sugerida');
+  const casa = escolheAcademia(p, 'casa', '2026-12-02', 4000);
+  assert.deepStrictEqual(academiaDeHoje(casa, '2026-12-02'), { casa: true, escolhida: true });
+  assert.strictEqual((academiaDeHoje(casa, '2026-12-03') as { id: string }).id, 'porao');
+  const deNovo = escolheAcademia(p, { id: 'porao', n: 'Porão Iconiq' }, '2026-12-01', 3500);
+  assert.strictEqual(deNovo.minhas!.porao.vezes, 2, 'escolher de novo no mesmo dia não conta outra visita');
 });

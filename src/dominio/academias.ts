@@ -48,6 +48,50 @@ export interface Maquina {
   unida_em: string | null;
 }
 
+/**
+ * A PARTE PESSOAL, no estado (documento `academias` da sincronia). Ninguém mais
+ * vê: onde ela treina, qual máquina escolheu para cada exercício em cada
+ * academia, e os ajustes dela em cada máquina (banco 4, trava 3).
+ */
+export interface AcademiasDaPessoa {
+  /** a escolha do dia: uma academia, ou "em casa ou na rua" (`casa`) */
+  hoje?: { id?: string; casa?: 1; dia: string } | null;
+  /** as que ela frequenta: nome guardado (abre sem internet), última vez e quantas vezes */
+  minhas?: Record<string, { n: string; ultima: number; vezes: number }>;
+  /** academia → exercício → máquina */
+  escolhas?: Record<string, Record<string, string>>;
+  /** máquina → ajustes, em ordem: [["banco", "30°"], ["trava", "4"]] */
+  ajustes?: Record<string, [string, string][]>;
+}
+
+/**
+ * A academia de hoje: a escolhida hoje; senão, a última usada (sugerida, sem
+ * perguntar); sem nenhuma, `null` — e o treino segue como sempre.
+ */
+export function academiaDeHoje(p: AcademiasDaPessoa | null | undefined, hoje: string):
+  { id: string; n: string; escolhida: boolean } | { casa: true; escolhida: true } | null {
+  if (!p) return null;
+  const m = p.minhas || {};
+  if (p.hoje && p.hoje.dia === hoje) {
+    if (p.hoje.casa) return { casa: true, escolhida: true };
+    if (p.hoje.id && m[p.hoje.id]) return { id: p.hoje.id, n: m[p.hoje.id].n, escolhida: true };
+  }
+  const ultima = Object.keys(m).sort((a, b) => m[b].ultima - m[a].ultima)[0];
+  return ultima ? { id: ultima, n: m[ultima].n, escolhida: false } : null;
+}
+
+/** Marca a academia de hoje (ou "em casa"), e conta a visita na lista dela. */
+export function escolheAcademia(p: AcademiasDaPessoa | null | undefined, alvo: { id: string; n: string } | 'casa', hoje: string, agora: number): AcademiasDaPessoa {
+  const out: AcademiasDaPessoa = JSON.parse(JSON.stringify(p || {}));
+  if (alvo === 'casa') { out.hoje = { casa: 1, dia: hoje }; return out; }
+  out.minhas = out.minhas || {};
+  const ja = out.minhas[alvo.id];
+  const novaVisita = !(out.hoje && out.hoje.id === alvo.id && out.hoje.dia === hoje);
+  out.minhas[alvo.id] = { n: alvo.n, ultima: agora, vezes: (ja ? ja.vezes : 0) + (novaVisita ? 1 : 0) };
+  out.hoje = { id: alvo.id, dia: hoje };
+  return out;
+}
+
 /** Distância em metros entre dois pontos (haversine), a mesma conta de `academias_perto`. */
 export function distanciaM(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const r = (x: number) => x * Math.PI / 180;

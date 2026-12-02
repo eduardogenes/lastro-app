@@ -1,0 +1,127 @@
+// ACADEMIAS (Fase E; protótipo G8AiesYv58NPRhijxQza68, revisão de 02/12/2026):
+// a linha "no Porão Iconiq" do Hoje, a folha "Onde você treina hoje?" e a tela
+// "Sua academia" (explicar a localização, perto de mim, pelo nome, criar com o
+// alfinete no mapa). Dados: `ctx.academiaDeHojeV3`, `ctx.academiasDaPessoaV3`,
+// `ctx.academiasV3`.
+
+import { ic } from '../icones.jsx';
+import { MapaDaAcademia } from '../mapa.jsx';
+import { Acoes, Botao, Cabecalho, Caixa, Folha, Saida, Secao } from '../base.jsx';
+
+/** A linha da academia de hoje, dentro do bloco do treino. */
+export function LinhaDaAcademia({ ctx }) {
+  const a = ctx.academiaDeHojeV3();
+  const txt = a.k === 'nenhuma' ? 'Onde você treina?' : a.k === 'casa' ? 'em casa ou na rua' : 'no ' + a.n;
+  return (
+    <button class="v3-acad-l" data-a="hoje-academia" onClick={() => ctx.abreFolha({ k: 'academiaHoje' })}
+            aria-label={(a.k === 'nenhuma' ? 'Escolher a academia de hoje' : 'Academia de hoje: ' + txt) + '. Trocar'}>
+      {a.k === 'casa' ? ic.casa : ic.pin}<span>{txt}</span>{ic.baixo}
+    </button>
+  );
+}
+
+/** "Onde você treina hoje?": a escolha vale para hoje; amanhã volta a sugerir a última. */
+export function FolhaAcademiaHoje({ ctx }) {
+  const l = ctx.academiasDaPessoaV3();
+  const a = ctx.academiaDeHojeV3();
+  const escolhe = id => { ctx.escolheAcademiaHoje(id); ctx.fechaFolha(); };
+  return (
+    <Folha titulo="Onde você treina hoje?" sub="A escolha vale para hoje. Amanhã o app volta a sugerir a última." aoFechar={() => ctx.fechaFolha()}>
+      <div class="v3-acad-lst" role="radiogroup" aria-label="Academia de hoje">
+        {l.map(x => (
+          <button key={x.id} class="v3-acad-op" role="radio" aria-checked={x.on ? 'true' : 'false'} data-a={'acad-' + x.id} onClick={() => escolhe(x.id)}>
+            <span class="ic">{ic.pin}</span><span class="t"><b>{x.n}</b><small>{x.vezes === 1 ? 'fui 1 vez' : 'fui ' + x.vezes + ' vezes'} · última em {x.ultima}</small></span>
+          </button>
+        ))}
+        <button class="v3-acad-op" role="radio" aria-checked={a.k === 'casa' ? 'true' : 'false'} data-a="acad-casa" onClick={() => escolhe('casa')}>
+          <span class="ic">{ic.casa}</span><span class="t"><b>Em casa ou na rua</b><small>sem máquinas: o treino fica como está</small></span>
+        </button>
+        <button class="v3-acad-op add" data-a="acad-outra" onClick={() => { ctx.fechaFolha(); ctx.abreAcademias(); }}>
+          <span class="ic">{ic.lupa}</span><span class="t"><b>Outra academia</b><small>procurar ou cadastrar</small></span>{ic.dir}
+        </button>
+      </div>
+    </Folha>
+  );
+}
+
+function ItemDeAcademia({ ctx, x }) {
+  return (
+    <button class="v3-acad-op" data-a={'achada-' + x.id} onClick={() => ctx.escolheAcademiaAchada(x.id, x.n)}>
+      <span class="ic">{ic.pin}</span>
+      <span class="t"><b>{x.n} {x.fechou ? <span class="v3-acad-selo fech">fechou</span> : x.nova ? <span class="v3-acad-selo">nova</span> : null}</b>
+        <small>{[x.onde, x.maquinas != null ? (x.maquinas === 1 ? '1 máquina' : x.maquinas + ' máquinas') : null].filter(Boolean).join(' · ')}</small></span>
+      {ic.dir}
+    </button>
+  );
+}
+
+/** SUA ACADEMIA: explicar a localização (uma vez), achar por perto e pelo nome, criar. */
+export function AcademiasV3({ ctx }) {
+  const v = ctx.academiasV3();
+  if (!v) return null;
+  if (v.passo === 'local') {
+    return (
+      <>
+        <Cabecalho titulo="Sua academia" aoVoltar={ctx.fechaAcademias} />
+        <div class="v3-pad">
+          <h2 class="v3-acad-h">Achar academias perto de você</h2>
+          <p class="v3-acad-p">O app usa a sua localização agora, uma vez, para mostrar as academias que já existem por perto e marcar o ponto de uma nova. Onde você está não é gravado nem enviado a ninguém; só o ponto da academia fica guardado.</p>
+          <Acoes><Botao data-a="acad-localizar" onClick={() => ctx.pedeLocalizacao(false)}>{ic.pin} Usar minha localização</Botao></Acoes>
+          <div class="v3-saidas"><Saida data-a="acad-so-nome" onClick={ctx.pedeLocalizacaoNao}>Procurar só pelo nome</Saida></div>
+        </div>
+      </>
+    );
+  }
+  if (v.passo === 'criar') {
+    const c = v.criar;
+    return (
+      <>
+        <Cabecalho titulo="Nova academia" aoVoltar={ctx.fechaAcademias} />
+        <div class="v3-pad">
+          <label class="v3-rotulo" for="acad-nome">Nome</label>
+          <input id="acad-nome" class="v3-campo" value={c.nome} autocomplete="off" maxLength={80} onInput={ev => ctx.campoDaAcademiaNova('nome', ev.currentTarget.value)} />
+          <div class="v3-acad-mapa-w">
+            <MapaDaAcademia lat={c.lat} lng={c.lng} aoMover={ctx.moveAlfinete} />
+          </div>
+          <p class="v3-acad-p">{c.semPonto ? 'Sem a sua localização, o mapa abre no centro da cidade. Arraste até a entrada da academia.' : 'O alfinete começa onde você está. Arraste o mapa para pôr no ponto exato da entrada.'}</p>
+          <label class="v3-rotulo" for="acad-bairro">Bairro (opcional)</label>
+          <input id="acad-bairro" class="v3-campo" value={c.bairro} autocomplete="off" maxLength={60} onInput={ev => ctx.campoDaAcademiaNova('bairro', ev.currentTarget.value)} />
+          {v.parecidas.length > 0 && <>
+            <Caixa tom="atencao" titulo="Parece com uma que já existe" nota="Se for a mesma, use essa: as máquinas já estão lá." />
+            <div class="v3-acad-lst">{v.parecidas.map(x => <ItemDeAcademia key={x.id} ctx={ctx} x={x} />)}</div>
+          </>}
+          {v.erro && <p class="v3-msg-e">{ic.atencao}<span>{v.erro}</span></p>}
+          <p class="v3-acad-p">Ao criar, ela aparece para quem procurar, marcada como nova. Quem cadastrou não aparece.</p>
+          <Acoes><Botao data-a="acad-cria" espera={v.criando} onClick={ctx.criaAcademia}>{v.criando ? 'Criando…' : 'Criar a academia'}</Botao></Acoes>
+        </div>
+      </>
+    );
+  }
+  return (
+    <>
+      <Cabecalho titulo="Sua academia" aoVoltar={ctx.fechaAcademias} />
+      <div class="v3-pad">
+        <p class="v3-acad-p">Em qual academia você treina? Ela guarda as máquinas e a carga de cada uma.</p>
+        <label class="v3-acad-busca">{ic.lupa}<input id="acad-busca" class="v3-campo" value={v.busca} placeholder="Nome da academia" aria-label="Nome da academia"
+                                                  autocomplete="off" onInput={ev => ctx.buscaAcademia(ev.currentTarget.value)} /></label>
+        {v.erro && <p class="v3-msg-e">{ic.atencao}<span>{v.erro}</span></p>}
+      </div>
+      {v.localizando && <div class="v3-pad"><p class="v3-acad-p">Procurando academias por perto…</p></div>}
+      {v.perto && <Secao titulo="Perto de você">
+        {v.perto.length ? <div class="v3-acad-lst">{v.perto.map(x => <ItemDeAcademia key={x.id} ctx={ctx} x={x} />)}</div>
+          : <p class="v3-acad-p">Nenhuma academia cadastrada num raio de 5 km.</p>}
+      </Secao>}
+      {v.achadas && v.busca.trim().length >= 2 && <Secao titulo={'Pelo nome “' + v.busca.trim() + '”'}>
+        {v.achadas.length ? <div class="v3-acad-lst">{v.achadas.map(x => <ItemDeAcademia key={x.id} ctx={ctx} x={x} />)}</div>
+          : <p class="v3-acad-p">Nenhuma com esse nome.</p>}
+      </Secao>}
+      <div class="v3-pad">
+        <p class="v3-acad-p">Não achou? Confira as de perto antes, para não criar uma que já existe.</p>
+        <button class="v3-acad-op add" data-a="acad-cadastrar" onClick={ctx.comecaCriarAcademia}>
+          <span class="ic">{ic.mais}</span><span class="t"><b>{v.busca.trim() ? 'Cadastrar “' + v.busca.trim() + '”' : 'Cadastrar uma academia'}</b><small>ela aparece para todos, marcada como nova</small></span>{ic.dir}
+        </button>
+      </div>
+      <div class="v3-fim-curto" />
+    </>
+  );
+}

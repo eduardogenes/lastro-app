@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import { ic } from '../icones.jsx';
 import { CamposDoCardio } from '../cardio.jsx';
 import { CartaoDaProposta } from './proposta.jsx';
+import { LinhaDaAcademia } from './academias.jsx';
 import { contracaoDe } from '../../../dominio/formato';
 import { Acoes, Apoio, Bloco, Botao, Cabecalho, Caixa, Chave, Escolha, Fichas, Folha, Linha, Pequeno, Pergunta, Radios, Saida, Secao, Segmentos, Seletor, radio } from '../base.jsx';
 
@@ -44,6 +45,7 @@ function Momento({ ctx, h }) {
     acoes = <>{b.ordem && <ul class="v3-ordem" data-a="hoje-ordem" aria-label={b.ordem.resumo}>
         {b.ordem.itens.map((x, i) => <li key={i}>{x.par != null && <i aria-label={'Par ' + x.par + ':'}>{ic.gira}{x.par}</i>}<span>{x.n}</span></li>)}
       </ul>}
+      {b.k === 'treino' && <LinhaDaAcademia ctx={ctx} />}
       <Acoes><Botao data-a="hoje-comeca" onClick={ctx.abreTreinoDeHoje}>{b.k === 'aula' ? 'Fiz a aula' : 'Começar'} {ic.seta}</Botao></Acoes>
       <div class="v3-saidas">
         {b.marco && <Saida data-a="hoje-ver-programa" onClick={ctx.abreProgramas}>Ver o programa</Saida>}
