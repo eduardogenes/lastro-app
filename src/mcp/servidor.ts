@@ -11,9 +11,11 @@
 //
 // Autorização (MCP 2025-06-18 em diante, RFC 9728): sem token válido, 401 com
 // `WWW-Authenticate: Bearer resource_metadata="…"`; o metadado aponta o Supabase
-// Auth como servidor de autorização. Nada aqui grava: só `lerEstado`.
+// Auth como servidor de autorização. O estado só é LIDO (`lerEstado`); o único
+// que grava é a caixa da equipe (`gravaNaCaixa`, tabela `equipe`), e o app aplica.
 
 import { FERRAMENTAS, PAPEIS, arquivosDoEstado, type IdPapel } from './ferramentas';
+import { FERRAMENTAS_DA_CAIXA, baseDoEstado, confereProposta, textoDaCaixa, type ItemDaCaixa, type NovoItem } from './caixa';
 import type { Reivindicacoes } from './jwt';
 
 export const VERSOES = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'];
@@ -39,6 +41,10 @@ export interface Dependencias {
   papelLigado?: (token: string, papel: IdPapel) => Promise<boolean>;
   /** grava o rastro de uma leitura (tabela `acessos`); falhar não atrapalha a resposta */
   registra?: (token: string, r: Acesso) => Promise<void>;
+  /** os itens da caixa da equipe da pessoa (tabela `equipe`, RLS), o mais novo primeiro */
+  lerCaixa?: (token: string) => Promise<ItemDaCaixa[]>;
+  /** grava um item na caixa com o token da pessoa; lança se o banco recusar */
+  gravaNaCaixa?: (token: string, item: NovoItem) => Promise<void>;
   agora?: () => number;
 }
 
@@ -84,13 +90,44 @@ function erro(id: Pedido['id'], code: number, message: string) { return { jsonrp
 function ok(id: Pedido['id'], result: unknown) { return { jsonrpc: '2.0', id, result }; }
 
 function listaDeFerramentas(papel: IdPapel) {
-  return PAPEIS[papel].ferramentas.map(n => {
+  const le = PAPEIS[papel].ferramentas.map(n => {
     const f = FERRAMENTAS[n];
     return {
       name: f.nome, title: f.titulo, description: f.descricao, inputSchema: f.entrada,
       annotations: { title: f.titulo, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
     };
   });
+  const cx = PAPEIS[papel].caixa.map(n => {
+    const f = FERRAMENTAS_DA_CAIXA[n];
+    return {
+      name: f.nome, title: f.titulo, description: f.descricao, inputSchema: f.entrada,
+      annotations: { title: f.titulo, readOnlyHint: f.soLe, destructiveHint: false, idempotentHint: f.soLe, openWorldHint: false }
+    };
+  });
+  return le.concat(cx);
+}
+
+const resultado = (text: string, isError = false) => ({ content: [{ type: 'text', text }], isError });
+
+/** As ferramentas da caixa: `caixa` lê a tabela `equipe`; `propor_revisao` grava um item nela. */
+async function rodaNaCaixa(nome: string, args: Record<string, unknown>, d: Dependencias, token: string) {
+  if (nome === 'caixa') {
+    if (!d.lerCaixa) return resultado('A caixa ainda não está disponível neste servidor.', true);
+    try { return resultado(textoDaCaixa(await d.lerCaixa(token), d.papel)); }
+    catch (e) { return resultado('Não deu para ler a caixa agora (' + String((e as Error)?.message || e) + '). Tente de novo em instantes.', true); }
+  }
+  if (nome === 'propor_revisao') {
+    if (!d.gravaNaCaixa) return resultado('Propor ainda não está disponível neste servidor.', true);
+    let estado: unknown = null;
+    try { estado = await d.lerEstado(token); } catch { estado = null; }
+    const c = confereProposta(args, baseDoEstado(estado));
+    if (!c.ok) return resultado(c.erro, true);
+    try { await d.gravaNaCaixa(token, { de: d.papel, para: 'dono', tipo: 'proposta', conteudo: c.conteudo }); }
+    catch (e) { return resultado('Não deu para enviar a proposta agora (' + String((e as Error)?.message || e) + '). Nada foi gravado; tente de novo em instantes.', true); }
+    return resultado('Proposta enviada (' + c.conteudo.treinos.join(', ') + '). Ela aparece no app, no Hoje e no Plano; nada muda no programa até a pessoa decidir. ' +
+      'Se havia outra sua aberta, esta a substituiu. A resposta (o que entrou, o que ficou de fora e o recado) aparece em caixa().');
+  }
+  return resultado('ferramenta desconhecida: ' + nome, true);
 }
 
 async function responde(p: Pedido, d: Dependencias, token: string, versao: string, quem: Reivindicacoes): Promise<unknown | null> {
@@ -112,11 +149,21 @@ async function responde(p: Pedido, d: Dependencias, token: string, versao: strin
     case 'tools/list': return ok(p.id, { tools: listaDeFerramentas(d.papel) });
     case 'tools/call': {
       const nome = typeof p.params?.name === 'string' ? p.params.name : '';
-      if (PAPEIS[d.papel].ferramentas.indexOf(nome) < 0) return erro(p.id, -32602, 'ferramenta desconhecida nesta porta: ' + nome);
+      const daCaixa = PAPEIS[d.papel].caixa.indexOf(nome) >= 0;
+      if (!daCaixa && PAPEIS[d.papel].ferramentas.indexOf(nome) < 0) return erro(p.id, -32602, 'ferramenta desconhecida nesta porta: ' + nome);
       const args = p.params?.arguments && typeof p.params.arguments === 'object' ? p.params.arguments as Record<string, unknown> : {};
       let ligado = true;
       if (d.papelLigado) { try { ligado = await d.papelLigado(token, d.papel); } catch { ligado = true; } }
       if (!ligado) return ok(p.id, { content: [{ type: 'text', text: 'A pessoa desligou o acesso do ' + PAPEIS[d.papel].nome.toLowerCase() + ' em Ajustes › Agentes, no app. Peça para ela ligar de novo se precisar ler.' }], isError: true });
+      if (daCaixa) {
+        const r = await rodaNaCaixa(nome, args, d, token);
+        if (d.registra && !r.isError) {
+          const cliente = typeof quem.client_id === 'string' ? quem.client_id : null;
+          const resumo = nome === 'propor_revisao' ? 'proposta: ' + String(args.porque || '').slice(0, 180) : '';
+          try { await d.registra(token, { papel: d.papel, ferramenta: nome, resumo, cliente }); } catch { /* o rastro não derruba a resposta */ }
+        }
+        return ok(p.id, r);
+      }
       let estado: unknown;
       try { estado = await d.lerEstado(token); } catch (e) {
         return ok(p.id, { content: [{ type: 'text', text: 'Não deu para ler o Lastro agora (' + String((e as Error)?.message || e) + '). Tente de novo em instantes.' }], isError: true });

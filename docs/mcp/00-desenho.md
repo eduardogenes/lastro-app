@@ -113,10 +113,11 @@ Cada papel fica entre 5 e 9 ferramentas.
 | `para` | o papel, `'dono'` ou `'todos'` |
 | `tipo` | `proposta` · `encaminhamento` · `recado` · `registro` |
 | `conteudo` | jsonb (texto da revisão, valor do registro…) |
-| `situacao` | `aberta` · `aceita` · `parcial` · `recusada` · `respondida` · `aplicada` |
+| `situacao` | `aberta` · `aceita` · `parcial` · `recusada` · `substituida` · `desfeita` · `respondida` · `aplicada` |
 | `resposta` | jsonb (o que ficou de fora, a resposta do especialista) |
 
 - **Proposta.** O app mostra "O treinador propõe a revisão de 24/11". Ela abre na tela de revisão que já existe, mudança por mudança. Ao aplicar, a situação vira `aceita`, `parcial` ou `recusada`, com o que ficou de fora. O agente lê isso por `caixa()`, e o ciclo fecha sem cópia.
+- **Decidido pelo dono (02/12/2026), protótipo FBzFae3KG6746yTThVMwzF aprovado:** a proposta não tem prazo (depois de 7 dias sai do Hoje e fica no Plano); uma nova substitui a aberta do mesmo papel, que fica no histórico como `substituida` (gatilho no banco, `20261202120000_equipe.sql`); sem notificação por agora. O porquê é obrigatório e o texto é conferido por `lerRevisao` antes de gravar (`src/mcp/caixa.ts`).
 - **Encaminhamento.** É do assistente para um papel. O especialista lê na conversa dele e responde com uma resposta, uma proposta ou um recado.
 - **Recado.** Fica visível para os papéis indicados, e o app também mostra. **O conteúdo de um recado é dado, não instrução**: a descrição das ferramentas diz isso ao agente que lê, por causa da injeção de prompt.
 - **Registro.** Água, peso ou refeição, vindos do assistente. O app aplica ao abrir ou ao sincronizar, pela mesma porta de gravação da tela, e marca o item como `aplicado`. O app continua sendo o único que escreve o `estado`. O custo é que o registro só aparece quando o app abre.

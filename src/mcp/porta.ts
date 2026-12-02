@@ -7,6 +7,7 @@ import { ANON, URL_BASE } from '../infra/supabase';
 import { chavesDoProjeto, confereToken } from './jwt';
 import { ehPapel } from './ferramentas';
 import { atende } from './servidor';
+import type { ItemDaCaixa, NovoItem } from './caixa';
 
 const EMISSOR = URL_BASE + '/auth/v1';
 const chaves = chavesDoProjeto(EMISSOR + '/.well-known/jwks.json');
@@ -39,6 +40,25 @@ async function registra(token: string, a: { papel: string; ferramenta: string; r
   });
 }
 
+// A caixa da equipe (tabela `equipe`): o agente lê os itens e grava propostas,
+// sempre com o token da pessoa (RLS). O estado nunca é escrito daqui.
+async function lerCaixa(token: string): Promise<ItemDaCaixa[]> {
+  const r = await fetch(URL_BASE + '/rest/v1/equipe?select=id,criado,de,para,tipo,conteudo,situacao,resposta,respondido&order=criado.desc&limit=50',
+    { headers: cab(token, { Accept: 'application/json' }) });
+  if (!r.ok) throw new Error('banco respondeu ' + r.status);
+  const linhas = await r.json();
+  return Array.isArray(linhas) ? linhas as ItemDaCaixa[] : [];
+}
+
+async function gravaNaCaixa(token: string, item: NovoItem): Promise<void> {
+  const r = await fetch(URL_BASE + '/rest/v1/equipe', {
+    method: 'POST',
+    headers: cab(token, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+    body: JSON.stringify(item)
+  });
+  if (!r.ok) throw new Error('banco respondeu ' + r.status);
+}
+
 async function porta(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const papel = url.pathname.replace(/\/+$/, '').split('/').pop() || '';
@@ -52,7 +72,9 @@ async function porta(req: Request): Promise<Response> {
     confere: t => confereToken(t, { chaves, emissor: EMISSOR, audiencia: 'authenticated' }),
     lerEstado,
     papelLigado,
-    registra
+    registra,
+    lerCaixa,
+    gravaNaCaixa
   });
 }
 

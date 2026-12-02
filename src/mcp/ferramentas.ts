@@ -151,24 +151,31 @@ export const FERRAMENTAS: Record<string, Ferramenta> = {
   }
 };
 
-export interface Papel { id: IdPapel; nome: string; descricao: string; ferramentas: string[] }
+/**
+ * `ferramentas`: as de leitura do estado (acima). `caixa`: as da caixa da equipe
+ * (src/mcp/caixa.ts), que leem ou gravam itens na tabela `equipe`, nunca o estado.
+ */
+export interface Papel { id: IdPapel; nome: string; descricao: string; ferramentas: string[]; caixa: string[] }
 
 /** O que cada porta enxerga. O assistente vê o todo em resumo, sem o detalhe série a série. */
 export const PAPEIS: Record<IdPapel, Papel> = {
   treinador: {
     id: 'treinador', nome: 'Treinador',
-    descricao: 'Lê o treino: programa, histórico e séries, cargas, cardio, dores, peso, medidas e fotos. Só lê.',
-    ferramentas: ['programa', 'mudancas', 'historico', 'series', 'exercicios', 'cardio', 'corpo', 'catalogo']
+    descricao: 'Lê o treino: programa, histórico e séries, cargas, cardio, dores, peso, medidas e fotos. Escreve só propostas de revisão do programa, que a pessoa decide no app.',
+    ferramentas: ['programa', 'mudancas', 'historico', 'series', 'exercicios', 'cardio', 'corpo', 'catalogo'],
+    caixa: ['propor_revisao', 'caixa']
   },
   nutricionista: {
     id: 'nutricionista', nome: 'Nutricionista',
     descricao: 'Lê a comida: plano alimentar, dias marcados, alimentos, peso, medidas e fotos. Só lê.',
-    ferramentas: ['plano_alimentar', 'dias_de_comida', 'alimentos', 'corpo']
+    ferramentas: ['plano_alimentar', 'dias_de_comida', 'alimentos', 'corpo'],
+    caixa: []
   },
   assistente: {
     id: 'assistente', nome: 'Assistente',
     descricao: 'Vê o todo em resumo: o panorama, o programa, o plano alimentar e o corpo. Só lê.',
-    ferramentas: ['resumo', 'programa', 'mudancas', 'plano_alimentar', 'corpo']
+    ferramentas: ['resumo', 'programa', 'mudancas', 'plano_alimentar', 'corpo'],
+    caixa: []
   }
 };
 
