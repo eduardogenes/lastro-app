@@ -7,6 +7,7 @@
 // Nenhuma gravação nasce aqui: "Feita" chama `ctx.fazSerieV3`, que grava pela
 // porta de sempre do modo antigo (`anotaSerie`).
 
+import { LinhaDaMaquina, rotuloDaReferencia } from './academias.jsx';
 import { useState } from 'preact/hooks';
 import { ic } from '../icones.jsx';
 import { Acoes, Apoio, Botao, Caixa, Cabecalho, Chave, Folha, Linha, Pequeno, Respostas, Saida, Secao, Segmentos, TelaDeAcao } from '../base.jsx';
@@ -166,9 +167,10 @@ function Serie({ ctx, f }) {
       <h1 class="v3-serie-n" tabindex="-1">{ex.n}</h1>
       {linha && <p class="v3-serie-q">{linha}</p>}
       <Pegada pegada={f.pegada} pes={f.pes} />
+      <LinhaDaMaquina ctx={ctx} f={f} />
       <CargaEReps comCarga={comCarga} unidade={ex.unidade} medida={medida} passoCarga={f.passoCarga}
                   carga={carga} setCarga={setCarga} reps={reps} setReps={setReps} regua={regua} setRegua={setRegua} id="serie" />
-      <p class="v3-serie-ant">{f.antes ? <>da última vez: <span class="v3-n">{f.antes}</span></> : 'exercício novo: sem histórico'}</p>
+      <p class="v3-serie-ant">{f.antes ? <>{rotuloDaReferencia(f)}: <span class="v3-n">{f.antes}</span></> : 'exercício novo: sem histórico'}</p>
     </TelaDeAcao>
   );
 }

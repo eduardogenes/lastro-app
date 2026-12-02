@@ -71,7 +71,7 @@ import {
   lapidesDoApagamento, uneLapides, uneDiasDeComida, DOCUMENTOS, valorDoDocumento, TETO, TETO_PEDIDOS, chaveDeCatalogo, chaveDeApelido
 } from './dominio/sincronia';
 import { NUVEM } from './infra/nuvem';
-import { academiaDeHoje, escolheAcademia, lerAcademia, lerMaquina, distanciaM, distanciaDita } from './dominio/academias';
+import { academiaDeHoje, escolheAcademia, lerAcademia, lerMaquina, distanciaM, distanciaDita, resolveExercicio, referenciaDeCarga } from './dominio/academias';
 import { propostasDa, propostaAberta, propostaNoHoje, idadeEmDias, naFila, semConfirmada, situacaoDaDecisao, programaMudouDesde, seloDaSituacao } from './dominio/caixa';
 import * as FOTO from './infra/fotos';
 import * as CORPO from './infra/corpo';
@@ -1195,6 +1195,9 @@ function projeta(i) {
   if (un) entry.u = un; else delete entry.u;
   if (un && ex.q > 0) entry.q = ex.q; else delete entry.q;
   if (e.aq) entry.aq = 1; else delete entry.aq;
+  // a máquina em que foi feita (Fase E): a carga passa a seguir a máquina
+  const mq = s.retro ? null : maquinaDoExercicio(key);
+  if (mq && mq.k === 'maquina') entry.maq = mq.maquina.id; else if (!s.retro) delete entry.maq;
   const obs = (e.obs||'').trim();
   if (obs) entry.obs = obs; else delete entry.obs;
   if (e.dor && e.dor.length) entry.dor = e.dor.slice(); else delete entry.dor;
@@ -2269,8 +2272,10 @@ function marcos() {
 function pausaEx(key) { return _pausaEx(historico(key)); }
 
 function dorSeguida(key) { return _dorSeguida(historico(key)); }
-function lastSet(key, k) { return _lastSet(historicoRef(key), k); }
-function lastOf(d,i){ const h = historicoRef(id(d,i)); return h.length ? h[h.length-1] : null; }
+// A referência de carga segue a máquina de hoje (Fase E): nela, no mesmo
+// modelo, ou em qualquer lugar. Sem academia, é o histórico de sempre.
+function lastSet(key, k) { return _lastSet(historicoNaMaquina(key).entradas, k); }
+function lastOf(d,i){ const h = historicoNaMaquina(id(d,i)).entradas; return h.length ? h[h.length-1] : null; }
 function cargaTipo(key, ex) {
   if (S.carga && S.carga[key]) return S.carga[key];
   return (ex && ex.car) || 'pino';
@@ -15179,6 +15184,63 @@ async function atualizaMaquinas(id) {
   if (r.ok && Array.isArray(r.v)) { ACAD.maq[id] = r.v; guardaAcad(); render(); }
 }
 function academiaHoje() { return academiaDeHoje(S.academias, hojeISO()); }
+/**
+ * O que o exercício vira na academia de hoje (`resolveExercicio`): a máquina,
+ * a escolha entre duas, ou nada. Sem academia (ou em casa), `null`: como antes.
+ */
+function maquinaDoExercicio(key) {
+  const a = academiaHoje();
+  if (!a || a.casa) return null;
+  const maqs = maquinasDaAcademia(a.id);
+  if (!maqs.length) return null;
+  const esc = (S.academias && S.academias.escolhas && S.academias.escolhas[a.id]) || {};
+  const r = resolveExercicio(key, maqs, { lembrada: esc[key] || null, equivalentes: (CAT[key] && CAT[key].equiv) || [] });
+  return Object.assign({ academia: a.id }, r);
+}
+function modeloDaMaquina(maqId) {
+  for (const k of Object.keys(ACAD.maq)) {
+    const m = (ACAD.maq[k] || []).filter(function (x) { return x && x.id === maqId; })[0];
+    if (m) return m.modelo || null;
+  }
+  return null;
+}
+/** O histórico de referência do exercício, seguindo a máquina de hoje. */
+function historicoNaMaquina(key) {
+  const mq = maquinaDoExercicio(key);
+  return referenciaDeCarga(historicoRef(key), mq && mq.k === 'maquina' ? mq.maquina : null, modeloDaMaquina);
+}
+/** A linha da máquina na série: apelido, foto, ajustes dela, e a escolha quando há duas. */
+function maquinaNaSerie(key) {
+  const mq = maquinaDoExercicio(key);
+  if (!mq) return null;
+  if (mq.k === 'maquina') {
+    const m = mq.maquina;
+    const aj = (S.academias && S.academias.ajustes && S.academias.ajustes[m.id]) || [];
+    return { k: 'maquina', id: m.id, n: m.apelido, nova: m.nova, foto: m.foto, ajustes: aj.map(function (x) { return x[0] + ' ' + x[1]; }),
+             barra: m.barra, lembrada: mq.lembrada, ref: historicoNaMaquina(key).origem };
+  }
+  if (mq.k === 'escolher') return { k: 'escolher', opcoes: mq.opcoes.map(function (m) { return { id: m.id, n: m.apelido, barra: m.barra }; }) };
+  if (mq.k === 'naoTem') return { k: 'naoTem' };
+  if (mq.k === 'equivalentes') return { k: 'equivalentes', opcoes: mq.opcoes.map(function (o) { return { ex: exDe(o.ex).n, maq: o.maquina.apelido }; }) };
+  return null;
+}
+/** "Qual Smith?": a escolha fica lembrada para aquela academia. */
+CTX.escolheMaquinaDoEx = function (key, maqId) {
+  const a = academiaHoje(); if (!a || a.casa) return;
+  const p = JSON.parse(JSON.stringify(S.academias || {}));
+  p.escolhas = p.escolhas || {}; p.escolhas[a.id] = p.escolhas[a.id] || {};
+  p.escolhas[a.id][key] = maqId;
+  S.academias = p; queueSave(); render();
+};
+/** Os ajustes dela na máquina (banco 4, trava 3): só ela vê. */
+CTX.guardaAjustesDaMaquina = function (maqId, lista) {
+  const p = JSON.parse(JSON.stringify(S.academias || {}));
+  p.ajustes = p.ajustes || {};
+  const limpa = (lista || []).map(function (x) { return [String(x[0] || '').trim().slice(0, 20), String(x[1] || '').trim().slice(0, 20)]; }).filter(function (x) { return x[0] && x[1]; }).slice(0, 6);
+  if (limpa.length) p.ajustes[maqId] = limpa; else delete p.ajustes[maqId];
+  S.academias = p; queueSave(); render();
+};
+CTX.ajustesDaMaquina = function (maqId) { return ((S.academias && S.academias.ajustes && S.academias.ajustes[maqId]) || []).slice(); };
 /** A linha do Hoje e do treino: "no Porão Iconiq", ou o convite para escolher. */
 CTX.academiaDeHojeV3 = function () {
   const a = academiaHoje();
@@ -15897,6 +15959,8 @@ CTX.focoV3 = function () {
     carga: carga, reps: reps,
     passoCarga: passoDaCarga(tipo),
     antes: vm.linhas[f.k] ? vm.linhas[f.k].antes : null,
+    maquina: maquinaNaSerie(key),
+    key: key,
     jaFeita: agora[1] != null,
     sobe: sobe,
     // os números da sugestão: com que carga, até quantas repetições, e para onde o alvo volta

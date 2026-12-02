@@ -4,6 +4,7 @@
 // alfinete no mapa). Dados: `ctx.academiaDeHojeV3`, `ctx.academiasDaPessoaV3`,
 // `ctx.academiasV3`.
 
+import { useState } from 'preact/hooks';
 import { ic } from '../icones.jsx';
 import { MapaDaAcademia } from '../mapa.jsx';
 import { Acoes, Botao, Cabecalho, Caixa, Folha, Saida, Secao } from '../base.jsx';
@@ -123,5 +124,73 @@ export function AcademiasV3({ ctx }) {
       </div>
       <div class="v3-fim-curto" />
     </>
+  );
+}
+
+/**
+ * A LINHA DA MÁQUINA na série (protótipo, "máquina"): a máquina daquela
+ * academia com os ajustes dela; com duas que servem, "qual?" escolhida uma vez.
+ */
+export function LinhaDaMaquina({ ctx, f }) {
+  const m = f.maquina;
+  if (!m) return null;
+  if (m.k === 'escolher') {
+    return (
+      <button class="v3-maq-l escolher" data-a="maquina-qual" onClick={() => ctx.abreFolha({ k: 'qualMaquina', key: f.key, opcoes: m.opcoes })}>
+        <span class="ic">{ic.halter}</span><span class="t"><b>Qual destas máquinas?</b><small>{m.opcoes.map(o => o.n).join(' ou ')} · escolha uma vez</small></span>{ic.dir}
+      </button>
+    );
+  }
+  if (m.k !== 'maquina') return null;
+  return (
+    <button class="v3-maq-l" data-a="maquina-linha" onClick={() => ctx.abreFolha({ k: 'ajustesMaquina', id: m.id, n: m.n, key: f.key })}>
+      <span class="ic">{ic.halter}</span>
+      <span class="t"><b>{m.n}{m.nova && <span class="v3-acad-selo">nova</span>}</b>
+        {m.ajustes.length ? <span class="v3-maq-aj">{m.ajustes.map(a => <i key={a}>{a}</i>)}</span>
+          : <small>{m.barra != null ? 'barra ' + String(m.barra).replace('.', ',') + ' kg · ' : ''}toque para anotar seus ajustes</small>}</span>
+      {ic.dir}
+    </button>
+  );
+}
+
+/** De onde vem o "da última vez" quando há máquina. */
+export function rotuloDaReferencia(f) {
+  const r = f.maquina && f.maquina.k === 'maquina' ? f.maquina.ref : null;
+  return r === 'maquina' ? 'da última vez nesta máquina' : r === 'modelo' ? 'da última vez no mesmo modelo' : r === 'qualquer' ? 'da última vez, em outro aparelho' : 'da última vez';
+}
+
+/** "Qual destas?": a escolha fica lembrada para esta academia. */
+export function FolhaQualMaquina({ ctx, f }) {
+  return (
+    <Folha titulo="Qual máquina você usa aqui?" sub="A escolha fica lembrada para esta academia. Dá para trocar depois na linha da máquina." aoFechar={() => ctx.fechaFolha()}>
+      <div class="v3-acad-lst">
+        {f.opcoes.map(o => (
+          <button key={o.id} class="v3-acad-op" data-a={'qual-' + o.id} onClick={() => { ctx.escolheMaquinaDoEx(f.key, o.id); ctx.fechaFolha(); }}>
+            <span class="ic">{ic.halter}</span><span class="t"><b>{o.n}</b>{o.barra != null && <small>barra {String(o.barra).replace('.', ',')} kg</small>}</span>{ic.dir}
+          </button>
+        ))}
+      </div>
+    </Folha>
+  );
+}
+
+/** OS AJUSTES dela na máquina (banco 4, trava 3): só ela vê. Até seis linhas. */
+export function FolhaAjustesMaquina({ ctx, f }) {
+  const [lista, setLista] = useState(() => { const l = ctx.ajustesDaMaquina(f.id); return l.length ? l : [['banco', '']]; });
+  const muda = (i, j, v) => setLista(lista.map((x, k) => (k === i ? (j === 0 ? [v, x[1]] : [x[0], v]) : x)));
+  return (
+    <Folha titulo={f.n} sub="Seus ajustes nesta máquina. Ninguém mais vê." aoFechar={() => ctx.fechaFolha()}>
+      <div class="v3-maq-ajl">
+        {lista.map((x, i) => (
+          <div class="v3-maq-aji" key={i}>
+            <input id={'aj-rot-' + i} class="v3-campo" value={x[0]} placeholder="banco" aria-label="O que se ajusta" maxLength={20} onInput={ev => muda(i, 0, ev.currentTarget.value)} />
+            <input id={'aj-val-' + i} class="v3-campo" value={x[1]} placeholder="4" aria-label="Posição" maxLength={20} onInput={ev => muda(i, 1, ev.currentTarget.value)} />
+          </div>
+        ))}
+      </div>
+      {lista.length < 6 && <div class="v3-saidas"><Saida data-a="aj-mais" onClick={() => setLista(lista.concat([['', '']]))}>Mais um ajuste</Saida></div>}
+      <Acoes><Botao data-a="aj-guarda" onClick={() => { ctx.guardaAjustesDaMaquina(f.id, lista); ctx.fechaFolha(); }}>Guardar</Botao>
+        <Botao tipo="contorno" data-a="aj-cancela" onClick={() => ctx.fechaFolha()}>Voltar</Botao></Acoes>
+    </Folha>
   );
 }

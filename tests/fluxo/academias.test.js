@@ -42,3 +42,48 @@ test('"Sua academia": explica a localização uma vez; criar precisa de nome e d
   assert.ok(/conta/.test(a.vJ('ctx.academiasV3').erro), 'sem conta, diz o que falta');
   a.fechar();
 });
+
+/** Uma academia de hoje com máquinas que servem o primeiro exercício do treino E. */
+function comAcademia(a, duas) {
+  a.v('go', 'E');
+  a.E(`(function () {
+    const key = logKey('E', 0);
+    S.academias = escolheAcademia(null, { id: 'porao', n: 'Porão Iconiq' }, hojeISO(), Date.now());
+    const m = function (id, ap) { return { id: id, academia: 'porao', modelo: null, equipamento: 'smith', apelido: ap, quantidade: 1, foto: null,
+      barra: 20, passo: null, polia: null, peso_inicial: null, exercicios: [key], situacao: 'ativa', nova: false, unida_em: null }; };
+    ACAD.maq.porao = ${duas ? "[m('smith-supino', 'Smith do supino'), m('smith-perna', 'Smith de perna')]" : "[m('smith-supino', 'Smith do supino')]"};
+  })()`);
+  a.v('render');
+}
+
+test('a série mostra a máquina da academia, guarda em qual foi feita e a carga passa a vir dela', async () => {
+  const a = await app();
+  comAcademia(a, false);
+  a.v('toggle', 0);
+  a.v('ctx.setFocoV3', 0, 0);
+  const f = a.vJ('ctx.focoV3');
+  assert.strictEqual(f.maquina.k, 'maquina');
+  assert.strictEqual(f.maquina.n, 'Smith do supino');
+  a.v('ctx.guardaAjustesDaMaquina', 'smith-supino', [['banco', '30°'], ['trava', '4'], ['', '']]);
+  assert.deepStrictEqual(a.vJ('ctx.focoV3').maquina.ajustes, ['banco 30°', 'trava 4'], 'os ajustes dela, sem a linha vazia');
+  a.v('ctx.fazSerieV3', 30, 8);
+  const key = a.E("logKey('E', 0)");
+  const log = a.S().logs[key];
+  assert.strictEqual(log[log.length - 1].maq, 'smith-supino', 'a série guarda a máquina');
+  a.fechar();
+});
+
+test('duas máquinas que servem: pergunta uma vez e lembra para aquela academia', async () => {
+  const a = await app();
+  comAcademia(a, true);
+  a.v('toggle', 0);
+  a.v('ctx.setFocoV3', 0, 0);
+  const f = a.vJ('ctx.focoV3');
+  assert.strictEqual(f.maquina.k, 'escolher');
+  assert.strictEqual(f.maquina.opcoes.length, 2);
+  a.v('ctx.escolheMaquinaDoEx', f.key, 'smith-perna');
+  const g = a.vJ('ctx.focoV3');
+  assert.ok(g.maquina.k === 'maquina' && g.maquina.id === 'smith-perna' && g.maquina.lembrada);
+  assert.strictEqual(a.S().academias.escolhas.porao[f.key], 'smith-perna', 'fica no estado, e sincroniza');
+  a.fechar();
+});
