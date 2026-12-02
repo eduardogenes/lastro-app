@@ -87,3 +87,25 @@ test('duas máquinas que servem: pergunta uma vez e lembra para aquela academia'
   assert.strictEqual(a.S().academias.escolhas.porao[f.key], 'smith-perna', 'fica no estado, e sincroniza');
   a.fechar();
 });
+
+test('cadastro rápido: a máquina vale na hora com id provisório, e a série a usa', async () => {
+  const a = await app();
+  a.v('go', 'E');
+  a.E("S.academias = escolheAcademia(null, { id: 'porao', n: 'Porão Iconiq' }, hojeISO(), Date.now()); ACAD.maq.porao = []; ACAD.fila = [];");
+  a.v('toggle', 0);
+  a.v('ctx.setFocoV3', 0, 0);
+  const f = a.vJ('ctx.focoV3');
+  assert.strictEqual(f.maquina.k, 'naoTem', 'academia sem a máquina: oferece cadastrar');
+  a.v('ctx.cadastraMaquinaRapida', f.key, 'smith', 'Smith do fundo');
+  const g = a.vJ('ctx.focoV3');
+  assert.ok(g.maquina.k === 'maquina' && g.maquina.n === 'Smith do fundo' && g.maquina.nova);
+  assert.strictEqual(a.J('ACAD.fila').length, 1, 'na fila para subir');
+  a.v('ctx.fazSerieV3', 20, 10);
+  const log = a.S().logs[f.key];
+  assert.ok(/^local-/.test(log[log.length - 1].maq), 'a série aponta para o id provisório');
+  a.E("trocaIdDeMaquina(ACAD.fila[0].tmp, 'uuid-real')");
+  const l2 = a.S().logs[f.key];
+  assert.strictEqual(l2[l2.length - 1].maq, 'uuid-real', 'ao subir, o id vira o de verdade');
+  assert.strictEqual(a.S().academias.escolhas.porao[f.key], 'uuid-real');
+  a.fechar();
+});

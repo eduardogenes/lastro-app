@@ -168,6 +168,8 @@ const TEXTO: Record<string, string> = {
     'bairro da academia nova, opcional — é texto',
   'src/ui/v3/telas/academias.jsx · acad-busca':
     'busca de academia pelo nome — busca é do sistema, como a de alimento',
+  'src/ui/v3/telas/academias.jsx · maq-nome':
+    'nome da máquina no cadastro rápido ("Smith do supino") — é nome',
   'src/ui/v3/telas/academias.jsx · aj-rot-':
     'o que se ajusta na máquina ("banco", "trava") — é palavra',
   'src/ui/v3/telas/academias.jsx · aj-val-':

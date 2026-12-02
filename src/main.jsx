@@ -15172,8 +15172,8 @@ CTX.fechaAjustes = function () {
 // o treino abrir sem internet. Sem academia, tudo funciona como antes.
 const CHAVE_ACADEMIAS = 'lastro-academias';
 const ACAD = (function () {
-  try { const v = JSON.parse(localStorage.getItem(CHAVE_ACADEMIAS) || '{}'); return { maq: v.maq && typeof v.maq === 'object' ? v.maq : {} }; }
-  catch (e) { return { maq: {} }; }
+  try { const v = JSON.parse(localStorage.getItem(CHAVE_ACADEMIAS) || '{}'); return { maq: v.maq && typeof v.maq === 'object' ? v.maq : {}, fila: Array.isArray(v.fila) ? v.fila : [] }; }
+  catch (e) { return { maq: {}, fila: [] }; }
 })();
 function guardaAcad() { try { localStorage.setItem(CHAVE_ACADEMIAS, JSON.stringify(ACAD)); } catch (e) { /* sem espaço: segue em memória */ } }
 /** As máquinas da academia (cópia do aparelho), e relê do banco quando dá. */
@@ -15181,7 +15181,11 @@ function maquinasDaAcademia(id) { return (ACAD.maq[id] || []).map(lerMaquina).fi
 async function atualizaMaquinas(id) {
   if (!id || desligado || !NUVEM.sessao()) return;
   const r = await NUVEM.maquinasDa(id);
-  if (r.ok && Array.isArray(r.v)) { ACAD.maq[id] = r.v; guardaAcad(); render(); }
+  if (r.ok && Array.isArray(r.v)) {
+    // as cadastradas aqui que ainda não subiram continuam na lista
+    const locais = (ACAD.maq[id] || []).filter(function (m) { return m && String(m.id).indexOf('local-') === 0 && (ACAD.fila || []).some(function (f) { return f.tmp === m.id; }); });
+    ACAD.maq[id] = r.v.concat(locais); guardaAcad(); render();
+  }
 }
 function academiaHoje() { return academiaDeHoje(S.academias, hojeISO()); }
 /**
@@ -15192,7 +15196,6 @@ function maquinaDoExercicio(key) {
   const a = academiaHoje();
   if (!a || a.casa) return null;
   const maqs = maquinasDaAcademia(a.id);
-  if (!maqs.length) return null;
   const esc = (S.academias && S.academias.escolhas && S.academias.escolhas[a.id]) || {};
   const r = resolveExercicio(key, maqs, { lembrada: esc[key] || null, equivalentes: (CAT[key] && CAT[key].equiv) || [] });
   return Object.assign({ academia: a.id }, r);
@@ -15220,10 +15223,54 @@ function maquinaNaSerie(key) {
              barra: m.barra, lembrada: mq.lembrada, ref: historicoNaMaquina(key).origem };
   }
   if (mq.k === 'escolher') return { k: 'escolher', opcoes: mq.opcoes.map(function (m) { return { id: m.id, n: m.apelido, barra: m.barra }; }) };
-  if (mq.k === 'naoTem') return { k: 'naoTem' };
+  if (mq.k === 'naoTem') return { k: 'naoTem', sugestao: exDe(key).n };
   if (mq.k === 'equivalentes') return { k: 'equivalentes', opcoes: mq.opcoes.map(function (o) { return { ex: exDe(o.ex).n, maq: o.maquina.apelido }; }) };
   return null;
 }
+/**
+ * CADASTRO RÁPIDO (E7; protótipo, "cadastrar rápido"): no meio do treino, só o
+ * tipo e o nome. A máquina vale na hora, com um id provisório, e sobe para o
+ * banco quando houver conexão; aí o id provisório vira o de verdade em tudo
+ * que já apontava para ele (as séries, a escolha, os ajustes).
+ */
+CTX.cadastraMaquinaRapida = function (key, equipamento, apelido) {
+  const a = academiaHoje(); if (!a || a.casa) return;
+  const nome = String(apelido || '').trim().slice(0, 60);
+  if (nome.length < 2 || !EQUIPAMENTOS[equipamento]) return;
+  const tmp = 'local-' + Date.now().toString(36);
+  const m = { id: tmp, academia: a.id, modelo: null, equipamento: equipamento, apelido: nome, quantidade: 1, foto: null, barra: null, passo: null,
+              polia: null, peso_inicial: null, exercicios: [key], situacao: 'ativa', nova: true, unida_em: null };
+  ACAD.maq[a.id] = (ACAD.maq[a.id] || []).concat([m]);
+  ACAD.fila = (ACAD.fila || []).concat([{ tmp: tmp, academia: a.id, equipamento: equipamento, apelido: nome, ex: key }]);
+  guardaAcad();
+  CTX.escolheMaquinaDoEx(key, tmp);
+  toast(NUVEM.sessao() ? 'Máquina cadastrada. Ela aparece para quem treina aqui.' : 'Máquina guardada no aparelho; sobe quando você entrar na conta.');
+  sobeMaquinasDaFila();
+};
+function trocaIdDeMaquina(tmp, real) {
+  Object.keys(S.logs || {}).forEach(function (k) { (S.logs[k] || []).forEach(function (e) { if (e && e.maq === tmp) { e.maq = real; e.m = Date.now(); } }); });
+  const p = JSON.parse(JSON.stringify(S.academias || {}));
+  Object.keys(p.escolhas || {}).forEach(function (ac) { Object.keys(p.escolhas[ac]).forEach(function (ex) { if (p.escolhas[ac][ex] === tmp) p.escolhas[ac][ex] = real; }); });
+  if (p.ajustes && p.ajustes[tmp]) { p.ajustes[real] = p.ajustes[tmp]; delete p.ajustes[tmp]; }
+  S.academias = p;
+  Object.keys(ACAD.maq).forEach(function (ac) { (ACAD.maq[ac] || []).forEach(function (m) { if (m && m.id === tmp) m.id = real; }); });
+}
+let subindoMaquinas = false;
+async function sobeMaquinasDaFila() {
+  if (subindoMaquinas || desligado || !NUVEM.sessao() || !(ACAD.fila || []).length) return;
+  subindoMaquinas = true;
+  try {
+    for (const it of ACAD.fila.slice()) {
+      const r = await NUVEM.maquinaCria(it.academia, it.equipamento, it.apelido, { exercicios: [it.ex] });
+      if (!r.ok || typeof r.v !== 'string') break;     // sem rede ou recusa: tenta na próxima sincronia
+      trocaIdDeMaquina(it.tmp, r.v);
+      ACAD.fila = ACAD.fila.filter(function (x) { return x.tmp !== it.tmp; });
+      guardaAcad();
+    }
+    queueSave(); render();
+  } finally { subindoMaquinas = false; }
+}
+
 /** "Qual Smith?": a escolha fica lembrada para aquela academia. */
 CTX.escolheMaquinaDoEx = function (key, maqId) {
   const a = academiaHoje(); if (!a || a.casa) return;
@@ -15396,6 +15443,7 @@ async function atualizaCaixa() {
     if (l.ok) CAIXA.itens = l.v;
     guardaCaixa();
     await aplicaRegistros();
+    await sobeMaquinasDaFila();
     render();
   } finally { caixaRodando = false; }
 }

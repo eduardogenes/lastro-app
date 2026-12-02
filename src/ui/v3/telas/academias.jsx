@@ -141,6 +141,13 @@ export function LinhaDaMaquina({ ctx, f }) {
       </button>
     );
   }
+  if (m.k === 'naoTem' || m.k === 'equivalentes') {
+    return (
+      <button class="v3-maq-l falta" data-a="maquina-cadastra" onClick={() => ctx.abreFolha({ k: 'maquinaRapida', key: f.key, nome: m.sugestao || f.ex.n })}>
+        <span class="ic">{ic.mais}</span><span class="t"><b>A máquina não está na lista</b><small>cadastrar em 10 s: o tipo e o nome</small></span>{ic.dir}
+      </button>
+    );
+  }
   if (m.k !== 'maquina') return null;
   return (
     <button class="v3-maq-l" data-a="maquina-linha" onClick={() => ctx.abreFolha({ k: 'ajustesMaquina', id: m.id, n: m.n, key: f.key })}>
@@ -191,6 +198,30 @@ export function FolhaAjustesMaquina({ ctx, f }) {
       {lista.length < 6 && <div class="v3-saidas"><Saida data-a="aj-mais" onClick={() => setLista(lista.concat([['', '']]))}>Mais um ajuste</Saida></div>}
       <Acoes><Botao data-a="aj-guarda" onClick={() => { ctx.guardaAjustesDaMaquina(f.id, lista); ctx.fechaFolha(); }}>Guardar</Botao>
         <Botao tipo="contorno" data-a="aj-cancela" onClick={() => ctx.fechaFolha()}>Voltar</Botao></Acoes>
+    </Folha>
+  );
+}
+
+const TIPOS = [
+  { k: 'smith', t: 'Smith' }, { k: 'polia', t: 'Polia' }, { k: 'maquina-pino', t: 'Pino (pilha)' },
+  { k: 'maquina-anilha', t: 'Anilha' }, { k: 'barra', t: 'Barra / rack' }, { k: 'sled', t: 'Trenó' }
+];
+
+/** CADASTRO RÁPIDO entre séries: só o tipo e o nome. O resto se pergunta quando importar. */
+export function FolhaMaquinaRapida({ ctx, f }) {
+  const [tipo, setTipo] = useState(null);
+  const [nome, setNome] = useState(f.nome || '');
+  return (
+    <Folha titulo="Cadastrar a máquina" sub="Ela aparece para quem treina aqui, marcada como nova. Quem cadastrou não aparece." aoFechar={() => ctx.fechaFolha()}>
+      <p class="v3-rotulo">Tipo</p>
+      <div class="v3-fichas" role="radiogroup" aria-label="Tipo da máquina">
+        {TIPOS.map(o => <button key={o.k} class="v3-ficha" role="radio" aria-checked={tipo === o.k ? 'true' : 'false'} data-a={'rapida-tipo-' + o.k} onClick={() => setTipo(o.k)}>{o.t}</button>)}
+      </div>
+      <label class="v3-rotulo" for="maq-nome">Nome</label>
+      <input id="maq-nome" class="v3-campo" value={nome} maxLength={60} autocomplete="off" onInput={ev => setNome(ev.currentTarget.value)} />
+      <Acoes><Botao data-a="rapida-ok" espera={!tipo || nome.trim().length < 2}
+                    onClick={() => { if (!tipo || nome.trim().length < 2) return; ctx.cadastraMaquinaRapida(f.key, tipo, nome); ctx.fechaFolha(); }}>Cadastrar</Botao>
+        <Botao tipo="contorno" data-a="rapida-cancela" onClick={() => ctx.fechaFolha()}>Agora não</Botao></Acoes>
     </Folha>
   );
 }
