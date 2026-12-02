@@ -110,6 +110,8 @@ export function camadasAbertas(view, passoInicial) {
   if (view.comparar) c.push('comparar');
   // O "no tempo" (visual novo) abre do centro das fotos.
   if (view.noTempo) c.push('noTempo');
+  // A proposta do treinador (H2) abre do Hoje ou do Plano; a revisão abre dela.
+  if (view.proposta) c.push('proposta');
   // A revisão do treinador abre da Prescrição, acima de qualquer lugar.
   if (view.revisao) c.push('revisao');
   if (view.protocolo) c.push('protocolo');

@@ -25,3 +25,37 @@
 .v3-ag-sec-h h3 { margin: 0; font: var(--t-secao); }
 .v3-ag-sec-h small { font: var(--t-rotulo); color: var(--texto-legenda); }
 .v3-ag-sec .v3-ef { margin-top: 0; }
+
+/* A caixa de propostas (H2; protótipo FBzFae3KG6746yTThVMwzF): o cartão do
+   Hoje e do Plano, a capa e a linha das já decididas. Azul de "semana" no
+   avatar, como no protótipo: o treinador não é treino de hoje. */
+.v3-prop-c { margin-top: var(--e-5); border-radius: var(--r-cartao); padding: var(--e-6) var(--e-7); background: var(--superficie); box-shadow: inset 0 0 0 var(--fio-fino) var(--divisoria); }
+.v3-prop-c .q, .v3-prop-quem { display: flex; align-items: center; gap: var(--e-3); flex-wrap: wrap; font: var(--t-rotulo); color: var(--texto-2); }
+.v3-prop-c .q b, .v3-prop-quem b { color: var(--texto); }
+.v3-prop-av { flex: none; width: 28px; height: 28px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--assunto-semana); color: var(--texto); font: 800 13px/1 var(--f-titulo); }
+.v3-prop-porque { font: var(--t-texto); margin-top: var(--e-4); text-wrap: pretty; }
+.v3-prop-t { font: var(--t-apoio); color: var(--texto-2); margin-top: var(--e-3); }
+.v3-prop-t b { color: var(--texto); }
+.v3-prop-c .v3-acoes { margin-top: var(--e-6); }
+.v3-prop-cit { margin: var(--e-5) 0 0; border-radius: var(--r-caixa); background: var(--superficie); padding: var(--e-6) var(--e-7); box-shadow: inset 0 0 0 var(--fio-fino) var(--divisoria); }
+.v3-prop-cit p { font: 500 17px/1.4 var(--f-texto); text-wrap: pretty; }
+.v3-prop-cit small { display: block; margin-top: var(--e-3); font: var(--t-rotulo); color: var(--texto-2); }
+.v3-prop-imp { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: var(--e-3); margin-top: var(--e-6); }
+.v3-prop-imp > div { border-radius: var(--r-caixa); background: var(--superficie); padding: var(--e-5) var(--e-6); display: grid; gap: 2px; }
+.v3-prop-imp b { font: 800 20px/1 var(--f-titulo); }
+.v3-prop-imp span { font: 700 14px/1.25 var(--f-texto); }
+.v3-prop-imp small { font: var(--t-rotulo); color: var(--texto-2); }
+.v3-prop-sem { display: flex; justify-content: space-between; align-items: baseline; gap: var(--e-4); flex-wrap: wrap; margin-top: var(--e-5); font: var(--t-apoio); color: var(--texto-2); }
+.v3-prop-sem b { color: var(--texto); font-weight: 800; white-space: nowrap; }
+.v3-prop-ok { display: flex; gap: var(--e-4); align-items: flex-start; margin-top: var(--e-6); font: var(--t-apoio); color: var(--texto-2); }
+.v3-prop-ok svg { flex: none; width: 18px; height: 18px; color: var(--texto); }
+.v3-prop-recado { margin-top: var(--e-3); }
+.v3-prop-recado-w { margin-top: var(--e-6); }
+.v3-prop-hist { display: grid; gap: var(--e-3); }
+.v3-prop-hi { border-radius: var(--r-caixa); background: var(--superficie); padding: var(--e-5) var(--e-6); }
+.v3-prop-hi .t1 { display: flex; justify-content: space-between; gap: var(--e-4); flex-wrap: wrap; font: var(--t-rotulo); color: var(--texto-2); }
+.v3-prop-hi .s { font: var(--t-apoio); margin-top: var(--e-2); }
+.v3-prop-hi q { display: block; font: var(--t-apoio); color: var(--texto-2); margin-top: var(--e-2); }
+.v3-prop-sit { border-radius: 999px; padding: 2px 10px; background: var(--superficie-quieta); color: var(--texto); }
+.v3-prop-sit.aceita { background: var(--assunto-feito); }
+.v3-prop-sit.parcial { background: var(--assunto-treino); }

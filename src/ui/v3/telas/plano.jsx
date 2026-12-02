@@ -9,6 +9,7 @@ import { useState } from 'preact/hooks';
 import { ic } from '../icones.jsx';
 import { Acoes, Apoio, Botao, Caixa, Cabecalho, Folha, Linha, Saida, Secao, Seletor, Vazio } from '../base.jsx';
 import { Regua } from '../regua.jsx';
+import { CartaoDaProposta, PropostasAntigas } from './proposta.jsx';
 
 /** "A a E" quando são letras seguidas do alfabeto; senão "SA, IA, SB, IB e SC". */
 function faixaDeLetras(l) {
@@ -25,6 +26,7 @@ export function PlanoV3({ ctx }) {
   return (
     <div class="v3">
       <Cabecalho titulo="Plano" raiz nota={p.treinos.length + ' treinos · ' + p.resumo.refeicoes + ' refeições'} />
+      {ctx.propostaNoPlanoV3() && <div class="v3-pad"><CartaoDaProposta ctx={ctx} c={ctx.propostaNoPlanoV3()} noPlano /></div>}
       {p.esperam.length > 0 && (
         <Secao titulo="Esperando você" nota="vira regra?" classe="v3-plano-espera">
           {p.esperam.map(g => <Fragment key={g.sid}>
@@ -97,6 +99,7 @@ export function PlanoV3({ ctx }) {
         </div>
       </Secao>
       )}
+      {ctx.propostasAntigasV3().length > 0 && <Secao titulo="Propostas do treinador" nota="as mais novas"><PropostasAntigas ctx={ctx} /></Secao>}
       {p.fora.length > 0 && (
         <Secao titulo="Fora de programa" nota="valem sempre">
           <div class="v3-tiles">

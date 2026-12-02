@@ -140,6 +140,8 @@ async function todasAsLinhas(caminho: string, h: Record<string, string>): Promis
 
 export interface AcessoDoAgente { papel: string; ferramenta: string; resumo: string; cliente: string | null; em: string }
 export interface GrantDoAgente { client: { id: string; name?: string }; scopes?: string[]; granted_at?: string }
+/** Um item da caixa da equipe (tabela `equipe`; formato em src/mcp/caixa.ts). */
+export interface ItemDaEquipe { id: number; criado: string; de: string; para: string; tipo: string; conteudo: unknown; situacao: string; resposta: unknown; respondido: string | null }
 
 export interface LinhaDoEstado {
   v: number;
@@ -314,6 +316,40 @@ export const NUVEM = {
       });
       if (r.status === 401) return falha('auth', 'a sessão expirou, entre de novo');
       if (!r.ok) return falha('servidor', 'não deu para guardar (' + r.status + ')');
+      return { ok: true, v: true };
+    } catch (e) { return falha('rede', 'sem conexão'); }
+  },
+
+  /**
+   * As propostas dos agentes para a pessoa (tabela `equipe`, H2): a mais nova
+   * primeiro. Sem a tabela (SQL ainda não aplicado), vem vazia, não com erro.
+   */
+  async caixa(limite = 30): Promise<Resultado<ItemDaEquipe[]>> {
+    const t = await token();
+    if (!t.ok) return t;
+    try {
+      const r = await chama('/rest/v1/equipe?select=id,criado,de,para,tipo,conteudo,situacao,resposta,respondido&tipo=eq.proposta&para=eq.dono&order=criado.desc&limit=' + limite,
+        { method: 'GET', headers: { Authorization: 'Bearer ' + t.v.token } });
+      if (r.status === 401) return falha('auth', 'a sessão expirou, entre de novo');
+      if (r.status === 404) return { ok: true, v: [] };
+      if (!r.ok) return falha('servidor', 'caixa indisponível (' + r.status + ')');
+      const l = await r.json();
+      return { ok: true, v: Array.isArray(l) ? l as ItemDaEquipe[] : [] };
+    } catch (e) { return falha('rede', 'sem conexão'); }
+  },
+
+  /** Grava a resposta da pessoa a uma proposta: a situação, o que entrou e ficou de fora, o recado. */
+  async respondeCaixa(id: number, situacao: string, resposta: unknown, em: string): Promise<Resultado<true>> {
+    const t = await token();
+    if (!t.ok) return t;
+    try {
+      const r = await chama('/rest/v1/equipe?id=eq.' + encodeURIComponent(String(id)), {
+        method: 'PATCH',
+        headers: { Authorization: 'Bearer ' + t.v.token, Prefer: 'return=minimal' },
+        body: JSON.stringify({ situacao: situacao, resposta: resposta, respondido: em })
+      });
+      if (r.status === 401) return falha('auth', 'a sessão expirou, entre de novo');
+      if (!r.ok) return falha('servidor', 'não deu para responder (' + r.status + ')');
       return { ok: true, v: true };
     } catch (e) { return falha('rede', 'sem conexão'); }
   },

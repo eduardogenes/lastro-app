@@ -13,6 +13,7 @@ import { FolhaAulaTexto, FolhaDorEx, FolhaListaTreino, FolhaMenuSessaoV3, FolhaM
 import { FolhaVideo, FolhaAmpliaMidia, FolhaSugereMidia } from './telas/midia.jsx';
 import { ExercicioV3, FolhaFotoV3, FolhaRenomeiaEx, Progressao } from './telas/progressao.jsx';
 import { ProgramaV3, RevisaoV3 } from './telas/programa.jsx';
+import { PropostaV3, FolhaRecusaProposta } from './telas/proposta.jsx';
 import { ProgramasV3, ProgramaAbertoV3, FolhaReativaPrograma, FolhaRenomeiaPrograma, FolhaRevisaoDoPrograma, FolhaTreinoDoPrograma } from './telas/programas.jsx';
 import { FolhaCardioV3, FolhaComiOutra, FolhaOQueAparece, FolhaRefeicaoV3, FolhaRegistrar, FolhaTipoDoDia, HojeV3, PrimeiraVez } from './telas/hoje.jsx';
 import { FolhaRegistroTreino, FolhaAjustarRegistro } from './telas/registrotreino.jsx';
@@ -72,6 +73,7 @@ export const DESTINOS_V3 = {
   programas: ProgramasV3,
   programa: ProgramaAbertoV3,
   revisao: RevisaoV3,
+  proposta: PropostaV3,
   responderDias: ResponderDias,
   ajustes: AjustesV3,
   agentes: AgentesV3,
@@ -88,7 +90,7 @@ export const FOLHAS_V3 = { aviso: FolhaAviso, preparo: FolhaPreparo, fotoCompara
   registroTreino: FolhaRegistroTreino, ajustarRegistro: FolhaAjustarRegistro, registrar: FolhaRegistrar, cardio: FolhaCardioV3, dia: FolhaTipoDoDia, poeODia: FolhaPoeODiaV3, poeODiaGeral: FolhaPoeODiaGeralV3, seriePassada: FolhaSeriePassada,
   editaRefeicao: FolhaEditaRefeicaoV3, seletor: FolhaSeletorV3, editaAlimento: FolhaEditaAlimentoV3, catalogo: FolhaCatalogo, foto: FolhaFotoV3, refeicao: FolhaRefeicaoV3, comiOutra: FolhaComiOutra, oQueAparece: FolhaOQueAparece, musculos: FolhaMusculos, aplicar: FolhaAplicar, colarCopia: FolhaColarCopia,
   refeicaoDoPlano: FolhaRefeicaoDoPlano, alimentos: FolhaAlimentos, compras: FolhaCompras,
-  agente: FolhaAgente, desconectaClaude: FolhaDesconectaClaude,
+  agente: FolhaAgente, desconectaClaude: FolhaDesconectaClaude, recusaProposta: FolhaRecusaProposta,
   reativaPrograma: FolhaReativaPrograma, renomeiaPrograma: FolhaRenomeiaPrograma, revisaoDoPrograma: FolhaRevisaoDoPrograma,
   treinoDoPrograma: FolhaTreinoDoPrograma,
   video: FolhaVideo, ampliaMidia: FolhaAmpliaMidia, sugereMidia: FolhaSugereMidia };

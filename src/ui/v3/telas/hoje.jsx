@@ -7,6 +7,7 @@
 import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import { ic } from '../icones.jsx';
 import { CamposDoCardio } from '../cardio.jsx';
+import { CartaoDaProposta } from './proposta.jsx';
 import { contracaoDe } from '../../../dominio/formato';
 import { Acoes, Apoio, Bloco, Botao, Cabecalho, Caixa, Chave, Escolha, Fichas, Folha, Linha, Pequeno, Pergunta, Radios, Saida, Secao, Segmentos, Seletor, radio } from '../base.jsx';
 
@@ -159,6 +160,8 @@ export function HojeV3({ ctx }) {
     <div class="v3" style={'--cor-agora:var(--assunto-' + h.bloco.cor + ')'}>
       <Momento ctx={ctx} h={h} />
       <Gruda ctx={ctx} b={h.bloco} />
+      {/* a proposta do treinador fica ABAIXO do momento: não atrapalha o treino do dia (H2) */}
+      <div class="v3-pad"><CartaoDaProposta ctx={ctx} c={ctx.propostaNoHojeV3()} /></div>
 
       {h.bloco.k === 'semTreino' ? <Secao titulo="Enquanto isso">
         <Linha titulo="Colar o texto do treinador" apoio="o app organiza em treinos e séries" aoTocar={ctx.abreRevisao} />

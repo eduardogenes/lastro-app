@@ -71,6 +71,7 @@ import {
   lapidesDoApagamento, uneLapides, uneDiasDeComida, DOCUMENTOS, valorDoDocumento, TETO, TETO_PEDIDOS, chaveDeCatalogo, chaveDeApelido
 } from './dominio/sincronia';
 import { NUVEM } from './infra/nuvem';
+import { propostasDa, propostaAberta, propostaNoHoje, idadeEmDias, naFila, semConfirmada, situacaoDaDecisao, programaMudouDesde, seloDaSituacao } from './dominio/caixa';
 import * as FOTO from './infra/fotos';
 import * as CORPO from './infra/corpo';
 import * as LOUSA from './infra/lousa';
@@ -1563,6 +1564,7 @@ async function sincroniza(opcoes) {
           reconciliaFotos();                  // pode faltar byte mesmo sem estado novo
           reconciliaCorpo();
           atualizaCatalogo();
+          atualizaCaixa();
           return;
         }
         if (!jaVisto) {
@@ -1613,6 +1615,7 @@ async function sincroniza(opcoes) {
         reconciliaFotos();                     // sem await: os bytes vão por fora
         reconciliaCorpo();
         atualizaCatalogo();                    // sem await: o catálogo do sistema, se mudou
+        atualizaCaixa();                       // sem await: as propostas do treinador
         return;
       }
       if (escrita.erro === 'conflito') continue;   // outro gravou: relê e refaz
@@ -3014,7 +3017,7 @@ const CTX = {
   emTelaCheia: function () {
     return !!(passoInicial() || view.prog || view.retro || view.add || view.sessao || view.hist ||
               view.protocolo || view.comparar || view.evolucao || view.medida || view.medidas || view.galeria || view.diaAberto || view.ajuste || view.camera ||
-              view.ajustes || view.agentes || view.modoSessao || view.porEmDia || view.revisao || view.programas || view.fotos || view.noTempo || view.naMesmaData || view.progressao || view.responderDias);
+              view.ajustes || view.agentes || view.modoSessao || view.porEmDia || view.proposta || view.revisao || view.programas || view.fotos || view.noTempo || view.naMesmaData || view.progressao || view.responderDias);
   },
 
 
@@ -4305,7 +4308,9 @@ CTX.revisao = function () {
     marcadas: todas.filter(function (m) { return m.on; }).length,
     // a revisão lida é igual ao programa do treinador de agora: nada a escolher
     igual: modo === 'revisao' && !falta && L.dias.length > 0 && !todas.length,
-    pode: !falta && !bloqueio && L.dias.length > 0 && (modo === 'novo' || todas.length > 0)
+    pode: !falta && !bloqueio && L.dias.length > 0 && (modo === 'novo' || todas.length > 0),
+    // veio da caixa de propostas (H2): a resposta volta ao treinador, com o recado
+    proposta: r.proposta ? { id: r.proposta.id, recado: r.recado || '' } : null
   };
 };
 
@@ -4411,6 +4416,8 @@ CTX.incorporaRevisao = async function (evento) {
   const de = r.lida.data ? ' de ' + r.lida.data : '';
   const tocados = [];
   let aplicadas = 0;
+  // para a resposta da proposta (H3): o que entrou e o que ficou de fora, uma linha por mudança
+  const entrouTxt = [], foraTxt = [];
   p.dias.forEach(function (d) {
     base[d.dia] = d.novo;
     if (rotBase.indexOf(d.dia) < 0) rotBase.push(d.dia);
@@ -4419,6 +4426,8 @@ CTX.incorporaRevisao = async function (evento) {
     const deixadas = d.mudancas.filter(function (m) { return !marcadas.has(m.k); });
     // conta só o que mexe no programa dele (o que já estava assim não é mudança)
     aplicadas += escolhidas.filter(function (m) { return !m.jaEsta; }).length;
+    escolhidas.forEach(function (m) { if (!m.jaEsta) entrouTxt.push(siglaDoTreino(d.dia) + '  ' + m.titulo); });
+    deixadas.forEach(function (m) { foraTxt.push(siglaDoTreino(d.dia) + '  ' + m.titulo); });
     const t = aplicaMudancas(S.prog[d.dia], d.velho, d.novo, escolhidas, agora);
     if (t) {
       S.prog[d.dia] = t;
@@ -4436,6 +4445,8 @@ CTX.incorporaRevisao = async function (evento) {
   // correção pessoal, nunca no catálogo; a dica na entrada dele); o que era
   // antes fica guardado para o Desfazer
   const doExercicio = p.exercicios.filter(function (m) { return marcadas.has(m.k); });
+  doExercicio.forEach(function (m) { entrouTxt.push(m.titulo); });
+  p.exercicios.filter(function (m) { return !marcadas.has(m.k); }).forEach(function (m) { foraTxt.push(m.titulo); });
   const exAntes = [];
   doExercicio.forEach(function (m) {
     if (m.tipo === 'carga') {
@@ -4469,6 +4480,7 @@ CTX.incorporaRevisao = async function (evento) {
     return;
   }
   view.revisao = null;
+  const daProposta = respondeAoAplicar(r, entrouTxt, foraTxt);
   render(); saiDoDestino('revisao');
   if (botaoTocado) noDesenho(protegeSegundoToque(botaoTocado));
   const gravado = JSON.stringify({ prog: S.prog, rot: S.rot, progTreinador: S.progTreinador });
@@ -4522,6 +4534,7 @@ CTX.incorporaRevisao = async function (evento) {
     const ok = await save();
     render();
     if (ok) toast('Revisão desfeita.');
+    if (ok && daProposta != null) respondeProposta(daProposta, 'desfeita', { entrou: [], fora: entrouTxt.concat(foraTxt) });
   };
   noDesenho(() => CTX.avisaComDesfazer(aplicadas
     ? aplicadas + (aplicadas === 1 ? ' mudança aplicada. Vale' : ' mudanças aplicadas. Valem') + ' a partir do próximo treino.'
@@ -4572,6 +4585,7 @@ async function comecaProgramaNovo(evento, r, vm) {
     return;
   }
   view.revisao = null;
+  const daProposta = respondeAoAplicar(r, ['programa novo: ' + nome + (comeca ? ', começa em ' + comeca : '')], []);
   render(); saiDoDestino('revisao');
   if (botaoTocado) noDesenho(protegeSegundoToque(botaoTocado));
   const gravado = JSON.stringify({ prog: S.prog, rot: S.rot, progTreinador: S.progTreinador, programas: S.programas });
@@ -4602,6 +4616,7 @@ async function comecaProgramaNovo(evento, r, vm) {
     const ok = await save();
     render();
     if (ok) toast(comeca ? 'O ' + nome + ' saiu de Próximo.' : 'Voltou o ' + (doAntes || 'programa de antes') + '.');
+    if (ok && daProposta != null) respondeProposta(daProposta, 'desfeita', { entrou: [], fora: [] });
   };
   noDesenho(() => CTX.avisaComDesfazer(comeca
     ? 'O ' + nome + ' fica em Próximo até ' + comeca + '. Até lá, segue o de agora.'
@@ -9043,6 +9058,7 @@ const FECHA_CAMADA = {
   porEmDia:  function () { CTX.fechaPorEmDia(); },
   comparar:  function () { CTX.fechaComparar(); },
   revisao:   function () { CTX.fechaRevisao(); },
+  proposta:  function () { CTX.fechaProposta(); },
   evolucao:  function () { CTX.fechaEvolucao(); },
   medida:    function () { CTX.fechaMedida(); },
   medidas:   function () { CTX.fechaMedidas(); },
@@ -15141,6 +15157,148 @@ CTX.fechaAjustes = function () {
   render();
   saiDoDestino('ajustes');
 };
+
+// ---------- A CAIXA DE PROPOSTAS (H2/H3; protótipo FBzFae3KG6746yTThVMwzF) ----------
+// O treinador manda a revisão pelo conector (tabela `equipe`); o app lê depois
+// de cada sincronia, guarda uma cópia no aparelho (abre sem internet) e mostra
+// um cartão no Hoje (até 7 dias, nunca com treino aberto) e no Plano. Decidir
+// é a tela de revisão de sempre; a resposta volta à tabela, e sem internet
+// espera numa fila que sobe na próxima sincronia. Nada disso entra no estado.
+const CHAVE_CAIXA = 'lastro-caixa';
+const CAIXA = (function () {
+  try {
+    const v = JSON.parse(localStorage.getItem(CHAVE_CAIXA) || '{}');
+    return { itens: Array.isArray(v.itens) ? v.itens : [], fila: Array.isArray(v.fila) ? v.fila : [] };
+  } catch (e) { return { itens: [], fila: [] }; }
+})();
+function guardaCaixa() {
+  try { localStorage.setItem(CHAVE_CAIXA, JSON.stringify({ itens: CAIXA.itens.slice(0, 30), fila: CAIXA.fila })); } catch (e) { /* sem espaço: segue em memória */ }
+}
+let caixaRodando = false;
+/** Sobe as respostas da fila e relê a caixa. Sem sessão ou sem rede, fica como está. */
+async function atualizaCaixa() {
+  if (caixaRodando || desligado || !NUVEM.sessao()) return;
+  caixaRodando = true;
+  try {
+    for (const r of CAIXA.fila.slice()) {
+      const ok = await NUVEM.respondeCaixa(r.id, r.situacao, r.resposta, new Date(r.em).toISOString());
+      if (!ok.ok) break;
+      CAIXA.fila = semConfirmada(CAIXA.fila, r);
+    }
+    const l = await NUVEM.caixa();
+    if (l.ok) CAIXA.itens = l.v;
+    guardaCaixa();
+    render();
+  } finally { caixaRodando = false; }
+}
+function propostas() { return propostasDa(CAIXA.itens, CAIXA.fila); }
+function propostaPorId(id) { return propostas().filter(function (p) { return p.id === id; })[0] || null; }
+/** A resposta entra na fila na hora (a tela já mostra) e sobe assim que der. */
+function respondeProposta(id, situacao, resposta) {
+  CAIXA.fila = naFila(CAIXA.fila, { id: id, situacao: situacao, resposta: resposta, em: Date.now() });
+  guardaCaixa();
+  atualizaCaixa();
+}
+/** "hoje, 21:40", "ontem, 08:10", "25/11, 21:40". */
+function quandoDaProposta(t) {
+  const h = horaHHMM(t);
+  if (sameDay(t, Date.now())) return 'hoje, ' + h;
+  if (sameDay(t, Date.now() - 864e5)) return 'ontem, ' + h;
+  return ddmmDe(t) + ', ' + h;
+}
+/** Séries e minutos de um treino: o minuto é estimado (execução + descanso, série a série). */
+function cargaDoTreino(exs, descanso) {
+  let series = 0, seg = 0;
+  (exs || []).forEach(function (x) { const n = x.s || 0; series += n; seg += n * (45 + (descanso(x) || 90)); });
+  return { series: series, min: Math.round(seg / 60) };
+}
+/**
+ * O impacto da proposta, treino por treino: o de agora contra o que o texto
+ * traz. O minuto é estimativa (45 s de execução mais o descanso, por série).
+ */
+function impactoDaProposta(p) {
+  const L = lerRevisao(p.texto);
+  const treinos = L.dias.filter(function (d) { return !d.aberto; }).map(function (d) {
+    const slots = (S.prog && S.prog[d.dia] && S.prog[d.dia].ex) || [];
+    // o descanso de quem já está no treino é o do slot: assim só a mudança mexe no minuto
+    const doSlot = {};
+    slots.forEach(function (sl) { doSlot[slugEx(nomeEx(sl.id))] = descOf(sl); });
+    const agora = cargaDoTreino(slots, function (sl) { return descOf(sl); });
+    const depois = cargaDoTreino(d.ex, function (x) { return x.d || doSlot[slugEx(x.n)] || descansoPadrao(exDe(slugEx(x.n))); });
+    return { k: d.dia, novo: !(S.prog && S.prog[d.dia]), series: depois.series - agora.series, min: depois.min - agora.min };
+  });
+  const soma = treinos.reduce(function (a, t) { return { series: a.series + t.series, min: a.min + t.min }; }, { series: 0, min: 0 });
+  return { treinos: treinos, semana: soma };
+}
+/** O cartão (Hoje e Plano). */
+function cartaoDaProposta(p, agora) {
+  if (!p) return null;
+  const hoje = diaResolvido().treino;
+  return { id: p.id, quando: quandoDaProposta(p.criado), porque: p.porque, treinos: p.treinos,
+           idade: idadeEmDias(p, agora), mexeHoje: !!hoje && p.treinos.indexOf(hoje) >= 0 ? siglaDoTreino(hoje) : null };
+}
+CTX.propostaNoHojeV3 = function () {
+  const agora = Date.now();
+  return cartaoDaProposta(propostaNoHoje(propostas(), agora, !!(S.sessao && S.sessao.day)), agora);
+};
+CTX.propostaNoPlanoV3 = function () { return cartaoDaProposta(propostaAberta(propostas()), Date.now()); };
+/** As propostas já decididas, para a linha do tempo do Plano. */
+CTX.propostasAntigasV3 = function () {
+  return propostas().filter(function (p) { return p.situacao !== 'aberta'; }).slice(0, 5).map(function (p) {
+    const r = p.resposta || {};
+    return { id: p.id, quando: quandoDaProposta(p.criado), selo: seloDaSituacao(p), situacao: p.situacao, porque: p.porque, recado: r.recado || null };
+  });
+};
+CTX.abreProposta = function (id) {
+  if (!propostaPorId(id)) return;
+  view.proposta = { id: id };
+  entraNoDestino('proposta'); render();
+};
+CTX.fechaProposta = function () { if (!view.proposta) return; view.proposta = null; render(); saiDoDestino('proposta'); };
+/** A capa: quem propõe, o porquê, o impacto e se o programa mudou desde então. */
+CTX.propostaV3 = function () {
+  const p = view.proposta && propostaPorId(view.proposta.id);
+  if (!p) return null;
+  const P = programasDe(S);
+  const imp = impactoDaProposta(p);
+  return { id: p.id, quando: quandoDaProposta(p.criado), idade: idadeEmDias(p, Date.now()), porque: p.porque, aberta: p.situacao === 'aberta',
+           selo: seloDaSituacao(p), resposta: p.resposta,
+           titulo: 'Revisão do ' + (P ? P.lista[P.ativo].nome : 'programa'),
+           impacto: imp, deAgora: rot(), treinos: p.treinos,
+           mudou: programaMudouDesde(p, S.carimbos && S.carimbos.prog),
+           naSessao: S.sessao && S.sessao.day ? siglaDoTreino(S.sessao.day) : null };
+};
+/** "Ver as mudanças": a tela de revisão de sempre, já lida, presa à proposta. */
+CTX.decideProposta = function () {
+  const p = view.proposta && propostaPorId(view.proposta.id);
+  if (!p || p.situacao !== 'aberta') return;
+  CTX.abreRevisao(p.texto);
+  CTX.leRevisao();
+  if (view.revisao) { view.revisao.proposta = { id: p.id }; view.revisao.recado = ''; render(); }
+};
+CTX.recadoDaProposta = function (el) { if (view.revisao) view.revisao.recado = String(el.value || ''); };
+/** Recusar: um motivo em um toque (chips) e o recado opcional. */
+CTX.recusaProposta = function () {
+  const p = view.proposta && propostaPorId(view.proposta.id);
+  if (!p) return;
+  CTX.abreFolha({ k: 'recusaProposta', id: p.id, motivo: null, recado: '' });
+};
+CTX.confirmaRecusa = function (f) {
+  if (!f || !propostaPorId(f.id)) return;
+  respondeProposta(f.id, 'recusada', Object.assign({ fora: [] }, f.motivo ? { motivo: f.motivo } : {}, String(f.recado || '').trim() ? { recado: String(f.recado).trim().slice(0, 1000) } : {}));
+  CTX.fechaFolha();
+  CTX.fechaProposta();
+  toast('Proposta recusada. O treinador vê o motivo na próxima conversa.');
+};
+/** Depois de aplicar pela revisão: o que entrou, o que ficou de fora e o recado voltam ao treinador. */
+function respondeAoAplicar(r, entrou, fora) {
+  if (!r || !r.proposta) return null;
+  const id = r.proposta.id;
+  const recado = String(r.recado || '').trim().slice(0, 1000);
+  respondeProposta(id, situacaoDaDecisao(entrou.length, fora.length), Object.assign({ entrou: entrou, fora: fora }, recado ? { recado: recado } : {}));
+  if (view.proposta) { view.proposta = null; esqueceDestino('proposta'); }
+  return id;
+}
 
 // ---------- AJUSTES › AGENTES (docs/mcp/00-desenho.md, etapa 1, parte 2) ----------
 // Lido da nuvem a cada abertura: as tabelas `acessos` e `agentes` e os grants

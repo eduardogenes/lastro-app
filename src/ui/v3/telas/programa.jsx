@@ -145,6 +145,19 @@ function EditorV3({ ctx, p }) {
 const TOM_DO_SINAL = { '+': '', '−': 't' };
 const mudancasEm = n => n + (n === 1 ? ' mudança' : ' mudanças');
 
+/** O recado para o treinador, quando a revisão veio da caixa de propostas (H3). */
+function RecadoDaProposta({ ctx, r }) {
+  if (!r.proposta) return null;
+  return (
+    <div class="v3-pad v3-prop-recado-w">
+      <label class="v3-rotulo" for="proposta-recado">Recado para o treinador (opcional)</label>
+      <textarea id="proposta-recado" class="v3-campo v3-texto v3-prop-recado" rows={3} maxLength={1000} defaultValue={r.proposta.recado}
+                placeholder="Ex.: o SC já passa de 55 min na sexta" onInput={ev => ctx.recadoDaProposta(ev.currentTarget)} />
+      <p class="v3-apoio">Ele vê o que entrou, o que ficou de fora e este recado na próxima conversa.</p>
+    </div>
+  );
+}
+
 /**
  * A REVISÃO DO TREINADOR (ds-telas2.js, "revisao"): cola o texto, o app lê,
  * pergunta o nome que não reconhece com certeza, e mostra cada mudança com a
@@ -239,6 +252,7 @@ export function RevisaoV3({ ctx }) {
         </Secao>
       ))}
       {r.novos.length > 0 && <div class="v3-pad"><Apoio>Exercícios novos no catálogo: {r.novos.join(', ')}.</Apoio></div>}
+      <RecadoDaProposta ctx={ctx} r={r} />
       <Secao classe="v3-revisao-confirmar">
         {falha}
         {r.bloqueio && (
@@ -399,6 +413,7 @@ function DecidirV3({ ctx, r, falha }) {
           </div>
         </Secao>
       ))}
+      <RecadoDaProposta ctx={ctx} r={r} />
       <div class="v3-dec-fim v3-revisao-confirmar">
         {falha}
         <Botao data-a="revisao-aplica" disabled={!!r.bloqueio} aria-disabled={faltam ? 'true' : undefined} aria-describedby="revisao-motivo"
