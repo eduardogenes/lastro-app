@@ -59,6 +59,19 @@ async function gravaNaCaixa(token: string, item: NovoItem): Promise<void> {
   if (!r.ok) throw new Error('banco respondeu ' + r.status);
 }
 
+// Responde um item só se ele ainda estiver aberto: a condição vai no filtro, e o
+// `return=representation` diz se alguma linha mudou (dois cliques não respondem duas vezes).
+async function respondeNaCaixa(token: string, id: number, situacao: string, resposta: unknown): Promise<boolean> {
+  const r = await fetch(URL_BASE + '/rest/v1/equipe?id=eq.' + encodeURIComponent(String(id)) + '&situacao=eq.aberta', {
+    method: 'PATCH',
+    headers: cab(token, { 'Content-Type': 'application/json', Prefer: 'return=representation', Accept: 'application/json' }),
+    body: JSON.stringify({ situacao, resposta, respondido: new Date().toISOString() })
+  });
+  if (!r.ok) throw new Error('banco respondeu ' + r.status);
+  const l = await r.json();
+  return Array.isArray(l) && l.length > 0;
+}
+
 async function porta(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const papel = url.pathname.replace(/\/+$/, '').split('/').pop() || '';
@@ -74,7 +87,8 @@ async function porta(req: Request): Promise<Response> {
     papelLigado,
     registra,
     lerCaixa,
-    gravaNaCaixa
+    gravaNaCaixa,
+    respondeNaCaixa
   });
 }
 

@@ -90,3 +90,21 @@ test('recusar manda o motivo e o recado, e o programa não muda', async () => {
   assert.strictEqual(a.vJ('ctx.propostaNoPlanoV3'), null);
   a.fechar();
 });
+
+test('H5: o registro do assistente aplica pela porta da tela; fora do dia, água e refeição não entram', async () => {
+  const a = await app();
+  const hoje = a.E('hojeISO()');
+  a.E('S.modulos = Object.assign({}, S.modulos, { agua: true, comida: true })');
+  const antes = a.J('CTX.agua().n');
+  const o = a.J(`(function () { const o = oQueFazComORegistro({ tipo: 'agua', copos: 2, dia: '${hoje}' }); o.faz(); return { txt: o.txt }; })()`);
+  assert.strictEqual(o.txt, '2 copos');
+  assert.strictEqual(a.J('CTX.agua().n'), antes + 2, 'somou na água de hoje');
+  const velho = a.J(`oQueFazComORegistro({ tipo: 'agua', copos: 1, dia: '2020-01-01' })`);
+  assert.ok(velho.recusa && velho.recusa.indexOf('depois do dia') >= 0, 'água de outro dia não entra');
+  const p = a.J(`(function () { const o = oQueFazComORegistro({ tipo: 'peso', kg: 82.4, dia: '${hoje}' }); o.faz(); return o.txt; })()`);
+  assert.strictEqual(p, 'peso 82,4 kg');
+  assert.strictEqual(a.S().body.peso.slice(-1)[0].v, 82.4, 'o peso entrou em hoje');
+  const ref = a.J(`oQueFazComORegistro({ tipo: 'refeicao', refeicao: 'refeição que não existe', dia: '${hoje}' })`);
+  assert.ok(ref.recusa, 'refeição fora do plano é dita, não chutada');
+  a.fechar();
+});

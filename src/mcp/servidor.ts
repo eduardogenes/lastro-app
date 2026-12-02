@@ -15,7 +15,7 @@
 // que grava é a caixa da equipe (`gravaNaCaixa`, tabela `equipe`), e o app aplica.
 
 import { FERRAMENTAS, PAPEIS, arquivosDoEstado, type IdPapel } from './ferramentas';
-import { FERRAMENTAS_DA_CAIXA, baseDoEstado, confereProposta, textoDaCaixa, type ItemDaCaixa, type NovoItem } from './caixa';
+import { FERRAMENTAS_DA_CAIXA, baseDoEstado, confereEncaminhamento, confereProposta, confereRegistro, textoDaCaixa, type ItemDaCaixa, type NovoItem } from './caixa';
 import type { Reivindicacoes } from './jwt';
 
 export const VERSOES = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'];
@@ -45,6 +45,8 @@ export interface Dependencias {
   lerCaixa?: (token: string) => Promise<ItemDaCaixa[]>;
   /** grava um item na caixa com o token da pessoa; lança se o banco recusar */
   gravaNaCaixa?: (token: string, item: NovoItem) => Promise<void>;
+  /** grava a resposta a um item (só o que ainda está aberto); devolve se mudou alguma linha */
+  respondeNaCaixa?: (token: string, id: number, situacao: string, resposta: unknown) => Promise<boolean>;
   agora?: () => number;
 }
 
@@ -127,6 +129,39 @@ async function rodaNaCaixa(nome: string, args: Record<string, unknown>, d: Depen
     return resultado('Proposta enviada (' + c.conteudo.treinos.join(', ') + '). Ela aparece no app, no Hoje e no Plano; nada muda no programa até a pessoa decidir. ' +
       'Se havia outra sua aberta, esta a substituiu. A resposta (o que entrou, o que ficou de fora e o recado) aparece em caixa().');
   }
+  if (nome === 'encaminhar') {
+    if (!d.gravaNaCaixa) return resultado('Encaminhar ainda não está disponível neste servidor.', true);
+    const c = confereEncaminhamento(args);
+    if (!c.ok) return resultado(c.erro, true);
+    try { await d.gravaNaCaixa(token, { de: d.papel, para: c.para, tipo: 'encaminhamento', conteudo: { texto: c.texto } }); }
+    catch (e) { return resultado('Não deu para encaminhar agora (' + String((e as Error)?.message || e) + '). Nada foi enviado.', true); }
+    return resultado('Encaminhado ao ' + c.para + '. Ele vê na próxima conversa dele; a resposta aparece em caixa().');
+  }
+  if (nome === 'registrar') {
+    if (!d.gravaNaCaixa) return resultado('Registrar ainda não está disponível neste servidor.', true);
+    const c = confereRegistro(args, (d.agora || Date.now)());
+    if (!c.ok) return resultado(c.erro, true);
+    try { await d.gravaNaCaixa(token, { de: d.papel, para: 'dono', tipo: 'registro', conteudo: c.conteudo }); }
+    catch (e) { return resultado('Não deu para registrar agora (' + String((e as Error)?.message || e) + '). Nada foi gravado.', true); }
+    return resultado('Registrado: ' + c.resumo + '. O app aplica quando abrir ou sincronizar; a situação aparece em caixa().');
+  }
+  if (nome === 'responder_encaminhamento') {
+    if (!d.lerCaixa || !d.respondeNaCaixa) return resultado('Responder ainda não está disponível neste servidor.', true);
+    const id = typeof args.id === 'number' ? Math.floor(args.id) : NaN;
+    const t = typeof args.texto === 'string' ? args.texto.trim() : '';
+    if (!(id > 0)) return resultado('Diga o número do encaminhamento (campo "id"), como aparece em caixa().', true);
+    if (t.length < 2 || t.length > 4000) return resultado('A resposta vai em texto, até 4000 caracteres.', true);
+    let itens: ItemDaCaixa[];
+    try { itens = await d.lerCaixa(token); } catch (e) { return resultado('Não deu para ler a caixa agora. Tente de novo em instantes.', true); }
+    const it = itens.find(i => i.id === id && i.tipo === 'encaminhamento');
+    if (!it || it.para !== d.papel) return resultado('Não há encaminhamento ' + id + ' para você. Confira o número em caixa().', true);
+    if (it.situacao !== 'aberta') return resultado('O encaminhamento ' + id + ' já foi respondido.', true);
+    let mudou = false;
+    try { mudou = await d.respondeNaCaixa(token, id, 'respondida', { texto: t }); }
+    catch (e) { return resultado('Não deu para responder agora (' + String((e as Error)?.message || e) + '). Nada foi gravado.', true); }
+    if (!mudou) return resultado('O encaminhamento ' + id + ' já foi respondido.', true);
+    return resultado('Resposta enviada ao assistente.');
+  }
   return resultado('ferramenta desconhecida: ' + nome, true);
 }
 
@@ -159,7 +194,9 @@ async function responde(p: Pedido, d: Dependencias, token: string, versao: strin
         const r = await rodaNaCaixa(nome, args, d, token);
         if (d.registra && !r.isError) {
           const cliente = typeof quem.client_id === 'string' ? quem.client_id : null;
-          const resumo = nome === 'propor_revisao' ? 'proposta: ' + String(args.porque || '').slice(0, 180) : '';
+          const resumo = nome === 'propor_revisao' ? 'proposta: ' + String(args.porque || '').slice(0, 180)
+            : nome === 'registrar' ? 'registro: ' + String(args.tipo || '') : nome === 'encaminhar' ? 'para o ' + String(args.para || '')
+            : nome === 'responder_encaminhamento' ? 'encaminhamento ' + String(args.id || '') : '';
           try { await d.registra(token, { papel: d.papel, ferramenta: nome, resumo, cliente }); } catch { /* o rastro não derruba a resposta */ }
         }
         return ok(p.id, r);

@@ -15188,8 +15188,64 @@ async function atualizaCaixa() {
     const l = await NUVEM.caixa();
     if (l.ok) CAIXA.itens = l.v;
     guardaCaixa();
+    await aplicaRegistros();
     render();
   } finally { caixaRodando = false; }
+}
+
+/**
+ * OS REGISTROS DO ASSISTENTE (H5): água, peso ou refeição que a pessoa contou
+ * na conversa. O app aplica pela mesma porta da tela, sem pedir aprovação, e o
+ * item fecha como `aplicada`. A reserva vem ANTES de gravar (`fechaSeAberto`):
+ * só o aparelho que fechou o item aplica. Água e refeição valem só no dia em
+ * que foram contadas; o peso de outro dia entra naquele dia.
+ */
+function oQueFazComORegistro(c) {
+  const hoje = hojeISO();
+  if (!c || typeof c !== 'object' || !/^\d{4}-\d{2}-\d{2}$/.test(c.dia || '')) return { recusa: 'registro sem dia' };
+  if (c.tipo === 'peso') {
+    const kg = Math.round(Number(c.kg) * 10) / 10;
+    if (!(kg >= 30 && kg <= 300)) return { recusa: 'peso fora da faixa' };
+    return { faz: function () {
+      const quando = c.dia === hoje ? Date.now() : new Date(c.dia + 'T07:00:00').getTime();
+      gravaMarca('peso', kg, quando, null, c.dia !== hoje, null);
+    }, txt: 'peso ' + fmtDec(kg) + ' kg' + (c.dia === hoje ? '' : ' em ' + c.dia.slice(8, 10) + '/' + c.dia.slice(5, 7)) };
+  }
+  if (c.dia !== hoje) return { recusa: 'chegou depois do dia ' + c.dia.slice(8, 10) + '/' + c.dia.slice(5, 7) + '; água e refeição só valem no dia' };
+  if (c.tipo === 'agua') {
+    const n = Math.round(Number(c.copos));
+    if (!(n >= 1 && n <= 10)) return { recusa: 'copos fora da faixa' };
+    if (!ligado(S.modulos, 'agua')) return { recusa: 'a pessoa desligou a água no app' };
+    return { faz: function () { const ag = CTX.agua(); CTX.setAgua(ag.n + n); }, txt: n === 1 ? '1 copo' : n + ' copos' };
+  }
+  if (c.tipo === 'refeicao') {
+    if (!ligado(S.modulos, 'comida')) return { recusa: 'a pessoa desligou a comida no app' };
+    const H = CTX.hoje();
+    const alvo = semAcentoMin(c.refeicao);
+    const refs = H.refs.filter(function (r) { return !ehLinhaDeTreino(r); });
+    const r = refs.filter(function (x) { return semAcentoMin(x.n) === alvo; })[0] ||
+      refs.filter(function (x) { return semAcentoMin(x.n).indexOf(alvo) >= 0 || alvo.indexOf(semAcentoMin(x.n)) >= 0; })[0];
+    if (!r) return { recusa: 'não há refeição "' + String(c.refeicao).slice(0, 40) + '" no plano de hoje' };
+    if (H.comidaDoDia.done[r.id]) return { ja: true, txt: r.n.toLowerCase() + ' (já estava marcada)' };
+    return { faz: function () { CTX.marcaRefeicao(r.id); }, txt: r.n.toLowerCase() };
+  }
+  return { recusa: 'tipo de registro desconhecido' };
+}
+function semAcentoMin(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); }
+async function aplicaRegistros() {
+  const l = await NUVEM.registrosAbertos();
+  if (!l.ok || !l.v.length) return;
+  const fez = [];
+  for (const it of l.v) {
+    if (it.de !== 'assistente') continue;
+    const o = oQueFazComORegistro(it.conteudo);
+    if (o.recusa) { await NUVEM.fechaSeAberto(it.id, 'recusada', { motivo: o.recusa }); continue; }
+    const fechou = await NUVEM.fechaSeAberto(it.id, 'aplicada', o.ja ? { motivo: 'já estava marcado' } : null);
+    if (!fechou.ok || !fechou.v) continue;      // outro aparelho já aplicou, ou sem rede: fica para a próxima
+    if (o.faz) o.faz();
+    fez.push(o.txt);
+  }
+  if (fez.length) { await save(); render(); toast('O assistente registrou: ' + fez.join(', ') + '.'); }
 }
 function propostas() { return propostasDa(CAIXA.itens, CAIXA.fila); }
 function propostaPorId(id) { return propostas().filter(function (p) { return p.id === id; })[0] || null; }

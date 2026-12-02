@@ -163,19 +163,19 @@ export const PAPEIS: Record<IdPapel, Papel> = {
     id: 'treinador', nome: 'Treinador',
     descricao: 'Lê o treino: programa, histórico e séries, cargas, cardio, dores, peso, medidas e fotos. Escreve só propostas de revisão do programa, que a pessoa decide no app.',
     ferramentas: ['programa', 'mudancas', 'historico', 'series', 'exercicios', 'cardio', 'corpo', 'catalogo'],
-    caixa: ['propor_revisao', 'caixa']
+    caixa: ['propor_revisao', 'responder_encaminhamento', 'caixa']
   },
   nutricionista: {
     id: 'nutricionista', nome: 'Nutricionista',
-    descricao: 'Lê a comida: plano alimentar, dias marcados, alimentos, peso, medidas e fotos. Só lê.',
+    descricao: 'Lê a comida: plano alimentar, dias marcados, alimentos, peso, medidas e fotos. Escreve só respostas aos encaminhamentos do assistente.',
     ferramentas: ['plano_alimentar', 'dias_de_comida', 'alimentos', 'corpo'],
-    caixa: []
+    caixa: ['responder_encaminhamento', 'caixa']
   },
   assistente: {
     id: 'assistente', nome: 'Assistente',
-    descricao: 'Vê o todo em resumo: o panorama, o programa, o plano alimentar e o corpo. Só lê.',
+    descricao: 'Vê o todo em resumo: o panorama, o programa, o plano alimentar e o corpo. Escreve só registros simples de hoje (água, peso, refeição) e encaminhamentos aos especialistas.',
     ferramentas: ['resumo', 'programa', 'mudancas', 'plano_alimentar', 'corpo'],
-    caixa: []
+    caixa: ['encaminhar', 'registrar', 'caixa']
   }
 };
 

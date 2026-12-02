@@ -338,6 +338,42 @@ export const NUVEM = {
     } catch (e) { return falha('rede', 'sem conexão'); }
   },
 
+  /** Os registros do assistente ainda não aplicados (H5), o mais antigo primeiro. */
+  async registrosAbertos(): Promise<Resultado<ItemDaEquipe[]>> {
+    const t = await token();
+    if (!t.ok) return t;
+    try {
+      const r = await chama('/rest/v1/equipe?select=id,criado,de,para,tipo,conteudo,situacao,resposta,respondido&tipo=eq.registro&situacao=eq.aberta&order=criado.asc&limit=50',
+        { method: 'GET', headers: { Authorization: 'Bearer ' + t.v.token } });
+      if (r.status === 401) return falha('auth', 'a sessão expirou, entre de novo');
+      if (r.status === 404) return { ok: true, v: [] };
+      if (!r.ok) return falha('servidor', 'caixa indisponível (' + r.status + ')');
+      const l = await r.json();
+      return { ok: true, v: Array.isArray(l) ? l as ItemDaEquipe[] : [] };
+    } catch (e) { return falha('rede', 'sem conexão'); }
+  },
+
+  /**
+   * Fecha um item SÓ se ele ainda estiver aberto, e diz se fechou. É a reserva
+   * do registro: o aparelho que fecha é o que aplica, e dois aparelhos abertos
+   * ao mesmo tempo não somam o mesmo copo duas vezes.
+   */
+  async fechaSeAberto(id: number, situacao: string, resposta: unknown): Promise<Resultado<boolean>> {
+    const t = await token();
+    if (!t.ok) return t;
+    try {
+      const r = await chama('/rest/v1/equipe?id=eq.' + encodeURIComponent(String(id)) + '&situacao=eq.aberta', {
+        method: 'PATCH',
+        headers: { Authorization: 'Bearer ' + t.v.token, Prefer: 'return=representation' },
+        body: JSON.stringify({ situacao: situacao, resposta: resposta, respondido: new Date().toISOString() })
+      });
+      if (r.status === 401) return falha('auth', 'a sessão expirou, entre de novo');
+      if (!r.ok) return falha('servidor', 'não deu para fechar (' + r.status + ')');
+      const l = await r.json();
+      return { ok: true, v: Array.isArray(l) && l.length > 0 };
+    } catch (e) { return falha('rede', 'sem conexão'); }
+  },
+
   /** Grava a resposta da pessoa a uma proposta: a situação, o que entrou e ficou de fora, o recado. */
   async respondeCaixa(id: number, situacao: string, resposta: unknown, em: string): Promise<Resultado<true>> {
     const t = await token();

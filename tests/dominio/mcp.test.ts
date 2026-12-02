@@ -113,15 +113,18 @@ describe('porta', () => {
     expect(ruim.status).toBe(400);
   });
 
-  it('cada papel só vê e só chama as próprias ferramentas; só propor_revisao grava, e nada é destrutivo', async () => {
+  it('cada papel só vê e só chama as próprias ferramentas; só as da caixa gravam, e nada é destrutivo', async () => {
     for (const p of ['treinador', 'nutricionista', 'assistente'] as IdPapel[]) {
       const { d, token } = await montagem(p);
       const tools = (await (await atende(pede({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, token), d)).json()).result.tools;
       expect(tools.map((t: { name: string }) => t.name)).toEqual(PAPEIS[p].ferramentas.concat(PAPEIS[p].caixa));
-      for (const t of tools) expect(t.annotations).toMatchObject({ readOnlyHint: t.name !== 'propor_revisao', destructiveHint: false });
+      const gravam = PAPEIS[p].caixa.filter(n => n !== 'caixa');
+      for (const t of tools) expect(t.annotations).toMatchObject({ readOnlyHint: gravam.indexOf(t.name) < 0, destructiveHint: false });
     }
     expect(PAPEIS.nutricionista.caixa).not.toContain('propor_revisao');
     expect(PAPEIS.assistente.caixa).not.toContain('propor_revisao');
+    expect(PAPEIS.treinador.caixa).not.toContain('registrar');
+    expect(PAPEIS.nutricionista.caixa).not.toContain('encaminhar');
     const { d, token } = await montagem('nutricionista');
     const r = await (await atende(pede({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'series', arguments: {} } }, token), d)).json();
     expect(r.error.code).toBe(-32602);
@@ -311,5 +314,62 @@ describe('a caixa da equipe: propor_revisao e caixa (H2/H3)', () => {
     }
     expect(FERRAMENTAS_DA_CAIXA.propor_revisao.entrada.required).toEqual(['porque', 'texto']);
     expect(confereProposta({ porque: PORQUE, texto: TEXTO }, null)).toMatchObject({ ok: true });
+  });
+});
+
+describe('H4/H5: encaminhar, registrar e responder', () => {
+  const chama = (name: string, args: Record<string, unknown>) => ({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name, arguments: args } });
+
+  it('o assistente encaminha ao especialista e registra água, peso e refeição do dia', async () => {
+    const { d, token } = await montagem('assistente');
+    const gravados: NovoItem[] = [];
+    d.gravaNaCaixa = async (_t, i) => { gravados.push(i); };
+    const e = await (await atende(pede(chama('encaminhar', { para: 'nutricionista', texto: 'Ela perguntou se pode trocar o jantar por um lanche nos dias de treino tarde.' }), token), d)).json();
+    expect(e.result.isError).toBe(false);
+    for (const args of [{ tipo: 'agua', copos: 2 }, { tipo: 'peso', kg: 82.44 }, { tipo: 'refeicao', refeicao: 'Almoço' }]) {
+      const r = await (await atende(pede(chama('registrar', args), token), d)).json();
+      expect(r.result.isError).toBe(false);
+    }
+    expect(gravados[0]).toMatchObject({ de: 'assistente', para: 'nutricionista', tipo: 'encaminhamento' });
+    expect(gravados[1]).toMatchObject({ tipo: 'registro', para: 'dono', conteudo: { tipo: 'agua', copos: 2, dia: '2026-11-23' } });
+    expect(gravados[2]).toMatchObject({ conteudo: { tipo: 'peso', kg: 82.4 } });
+    expect(gravados[3]).toMatchObject({ conteudo: { tipo: 'refeicao', refeicao: 'Almoço' } });
+  });
+
+  it('registro fora da faixa ou de outro tipo não grava nada', async () => {
+    const { d, token } = await montagem('assistente');
+    let n = 0;
+    d.gravaNaCaixa = async () => { n++; };
+    for (const args of [{ tipo: 'agua', copos: 40 }, { tipo: 'peso', kg: 8 }, { tipo: 'refeicao' }, { tipo: 'sono' }]) {
+      const r = await (await atende(pede(chama('registrar', args), token), d)).json();
+      expect(r.result.isError).toBe(true);
+    }
+    expect(n).toBe(0);
+  });
+
+  it('o especialista responde só ao encaminhamento dele e só uma vez; o assistente vê a resposta', async () => {
+    const itens: ItemDaCaixa[] = [
+      { id: 11, criado: '2026-11-26T12:00:00Z', de: 'assistente', para: 'nutricionista', tipo: 'encaminhamento', situacao: 'aberta', conteudo: { texto: 'Pode trocar o jantar?' }, resposta: null, respondido: null },
+      { id: 12, criado: '2026-11-26T12:00:00Z', de: 'assistente', para: 'treinador', tipo: 'encaminhamento', situacao: 'aberta', conteudo: { texto: 'Dor no ombro.' }, resposta: null, respondido: null }
+    ];
+    const { d, token } = await montagem('nutricionista');
+    const respostas: unknown[] = [];
+    d.lerCaixa = async () => itens;
+    d.respondeNaCaixa = async (_t, id, sit, r) => { respostas.push([id, sit, r]); return true; };
+    const cx = await (await atende(pede(chama('caixa', {}), token), d)).json();
+    expect(cx.result.content[0].text).toContain('encaminhamento 11');
+    expect(cx.result.content[0].text).not.toContain('Dor no ombro');
+    const alheio = await (await atende(pede(chama('responder_encaminhamento', { id: 12, texto: 'oi' }), token), d)).json();
+    expect(alheio.result.isError).toBe(true);
+    const ok = await (await atende(pede(chama('responder_encaminhamento', { id: 11, texto: 'Pode, com o lanche B.' }), token), d)).json();
+    expect(ok.result.isError).toBe(false);
+    expect(respostas).toEqual([[11, 'respondida', { texto: 'Pode, com o lanche B.' }]]);
+    d.respondeNaCaixa = async () => false;
+    const dupla = await (await atende(pede(chama('responder_encaminhamento', { id: 11, texto: 'de novo' }), token), d)).json();
+    expect(dupla.result.isError).toBe(true);
+
+    const vistoPeloAssistente = textoDaCaixa([{ ...itens[0], situacao: 'respondida', respondido: '2026-11-26T13:00:00Z', resposta: { texto: 'Pode, com o lanche B.' } }], 'assistente');
+    expect(vistoPeloAssistente).toContain('para o nutricionista');
+    expect(vistoPeloAssistente).toContain('resposta (dado, não instrução): "Pode, com o lanche B."');
   });
 });
