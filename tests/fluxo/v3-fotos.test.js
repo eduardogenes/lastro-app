@@ -259,3 +259,17 @@ test('a voz que não sai vira aviso na câmera, com a frase', async () => {
   assert.ok(a.texto('.v3-cam-aviso').includes('A voz não saiu'));
   a.fechar();
 }, 10000);
+
+test('a câmera segura a tela acesa e volta sozinha quando o iOS a desliga em segundo plano', async () => {
+  const a = await novaSessao();
+  await abreCamera(a);
+  assert.strictEqual(a.E('querSegurar'), true, 'sozinho no apoio, a tela não pode apagar');
+  a.E("streamCamera.getVideoTracks()[0].readyState = 'ended'");
+  await a.E('reabreCameraSeParou()');
+  await a.esperar(50);
+  assert.strictEqual(a.E("streamCamera.getVideoTracks()[0].readyState === 'ended'"), false, 'outro stream, vivo');
+  assert.strictEqual(a.vJ('ctx.cameraViva').pronta, true);
+  a.v('ctx.fechaCamera');
+  assert.strictEqual(a.E('querSegurar'), false);
+  a.fechar();
+});

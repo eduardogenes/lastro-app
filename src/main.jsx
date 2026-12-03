@@ -8413,6 +8413,10 @@ document.addEventListener('visibilitychange', function () {
     pintaTimer();
   }
   if (querSegurar) segurarTela();
+  // A câmera que o iOS desligou em segundo plano (ligação, outro app, tela
+  // bloqueada) volta sozinha, em vez de ficar com o quadro congelado.
+  // (um segundo de folga: a faixa "muda" ao voltar costuma se recuperar sozinha)
+  if (view.camera) setTimeout(reabreCameraSeParou, 1000);
   // Voltar ao app é o momento mais provável de o outro aparelho ter gravado.
   sincroniza();
 });
@@ -17328,6 +17332,7 @@ function esperaParadoEDispara(c, contagemFixa) {
 /** Desliga a câmera e cancela a contagem. Toda saída passa por aqui. */
 function encerraCamera() {
   modoDeAudioDaSessao(false);
+  if (!S.sessao) soltarTela();          // o treino aberto continua segurando a tela
   try { const ss = sintese(); if (ss) ss.cancel(); } catch (e) {}
   clearTimeout(contagemT); contagemT = null;
   clearTimeout(falaT); falaT = null;
@@ -17387,6 +17392,10 @@ CTX.abreCamera = async function () {
   const podeNivel = NIVEL.pedePermissao();
   // a voz e o som também só são liberados dentro do toque (ver `liberaVoz`)
   liberaVoz();
+  // A TELA ACESA durante a câmera (02/12/2026): sozinho, o celular fica no
+  // apoio sem ninguém tocar por minutos, e o bloqueio automático do iPhone
+  // apagava a tela e a câmera no meio da sessão.
+  segurarTela();
   const fd = fantasmaDaPose(v.pose, v.d, quemTira);
   const hoje = sessaoDe(S.protocolo.sessoes, v.d);
   view.camera = {
@@ -17452,6 +17461,27 @@ CTX.repeteFala = function () {
   if (c.ajuste) falaTexto(FALA_DO_AJUSTE);
   else falaPose(v.pose);
 };
+
+/** O stream morreu (o iOS o encerra em segundo plano): abre outro, sem perder a sessão. */
+async function reabreCameraSeParou() {
+  const c = view.camera;
+  if (!c || c.erro || c.reabrindo) return;
+  const t = streamCamera && typeof streamCamera.getVideoTracks === 'function' ? streamCamera.getVideoTracks()[0] : null;
+  if (t && t.readyState !== 'ended' && !t.muted) return;
+  c.reabrindo = true; c.pronta = false;
+  clearTimeout(contagemT); contagemT = null; c.contagem = null; c.seguido = false; sequencia++;
+  render();
+  CAM.fecha(streamCamera); streamCamera = null;
+  const r = await CAM.abre();
+  if (view.camera !== c) { if (r.ok) CAM.fecha(r.stream); return; }
+  c.reabrindo = false;
+  if (!r.ok) { c.erro = r.msg; render(); return; }
+  streamCamera = r.stream;
+  await CAM.fixaZoom(r.stream);
+  if (view.camera !== c) return;
+  c.pronta = true; c.lente = CAM.lenteDe(r.stream);
+  render();
+}
 
 CTX.fechaCamera = function () {
   encerraCamera();
