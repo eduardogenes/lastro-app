@@ -406,3 +406,21 @@ test('trava de qualidade: imagem pequena demais não é guardada; a câmera reab
   a.E('globalThis.__quadro = null');
   a.fechar();
 });
+
+test('modo leve desligado por você não religa sozinho, nem por memória nem por queda; ligar de volta na nova sessão', async () => {
+  const a = await novaSessao(x => x.E("localStorage.setItem('lastro-camera-leve-2', '{}')"));
+  assert.strictEqual(a.$('[data-a="modo-leve"]').getAttribute('aria-checked'), 'true');
+  a.clicar('[data-a="modo-leve"]');
+  await a.esperar();
+  assert.ok(a.texto('body').includes('Desligado por você'));
+  await abreCamera(a);
+  a.E("ligaModoLeve(view.camera, 'memoria')");
+  assert.strictEqual(a.vJ('ctx.cameraViva').leve, false, 'faltou memória, mas a escolha é dele');
+  a.v('ctx.fechaCamera');
+  a.E(`localStorage.setItem('lastro-camera-viva', JSON.stringify({ d: hojeISO(), pose: 'frente-relaxado', feitas: 0, em: Date.now(), fundo: false }))`);
+  await a.E('conferirQuedaDaCamera()');
+  assert.strictEqual(a.E("localStorage.getItem('lastro-camera-leve-2')"), null, 'a queda também não religa');
+  a.v('ctx.ligaModoLeve');
+  assert.deepStrictEqual(a.vJ('ctx.modoLeveV3'), { ligado: true, nunca: false });
+  a.fechar();
+});

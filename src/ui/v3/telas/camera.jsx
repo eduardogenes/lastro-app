@@ -197,7 +197,7 @@ export function CameraV3({ ctx }) {
               <Botao data-a="susp-refaz" onClick={ctx.refazSuspeita}>Refazer</Botao>
               <Botao tipo="contorno" data-a="susp-outra" onClick={ctx.outraPoseSuspeita}>É de outra pose</Botao>
             </Acoes>
-            <Saida data-a="susp-segue" onClick={ctx.seguirSuspeita}>Está certa, seguir</Saida>
+            <Saida data-a="susp-segue" onClick={ctx.seguirSuspeita}>{d.suspeita.resta != null ? 'Está certa: segue sozinho em ' + d.suspeita.resta + ' s' : 'Está certa, seguir'}</Saida>
           </div>
         )}
         {d.torta && (
@@ -255,7 +255,7 @@ export function CameraV3({ ctx }) {
         {d.leve && !correndo && (
           <Saida data-a="cam-leve" onClick={() => ctx.abreFolha({
             k: 'aviso', seguro: true, titulo: 'Modo leve',
-            texto: 'O celular ficou no limite numa sessão, e a câmera passou a trabalhar mais leve: a tela e a detecção do corpo ficam mais devagar. A foto continua sendo a da câmera, na qualidade cheia. Volte à câmera completa se trocou de celular ou se a última sessão correu bem.',
+            texto: 'O celular ficou no limite numa sessão, e a câmera passou a trabalhar mais leve: a tela e a detecção do corpo ficam mais devagar. A foto continua sendo a da câmera, na qualidade cheia. Desligado por você, ele não liga sozinho de novo, nem se travar; dá para religar na nova sessão.',
             nao: 'Manter leve', sim: 'Usar a câmera completa', aoSim: ctx.desligaModoLeve
           })}>Modo leve ligado</Saida>
         )}

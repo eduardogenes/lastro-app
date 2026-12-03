@@ -167,3 +167,23 @@ test('o lembrete de modo leve de antes da correção não vale mais', async () =
   assert.strictEqual(a.vJ('ctx.cameraViva').leve, false);
   a.fechar();
 });
+
+test('o aviso de pose que não bate segue sozinho depois da contagem, sem toque', async () => {
+  const a = await camera();
+  a.E(`const det = globalThis.__lastroPose.detecta; globalThis.__lastroPose.detecta = function () {
+    const p = det(); p[11] = Object.assign({}, p[11], { x: 0.38 }); p[12] = Object.assign({}, p[12], { x: 0.62 });
+    [0, 1, 2, 3, 4, 5, 6].forEach(function (i) { p[i] = Object.assign({}, p[i], { visibility: 0.05 }); }); return p; }`);
+  await a.esperar(250);
+  a.clicar('[data-a="luz-nivel"]');
+  await a.esperar();
+  a.clicar('[data-a="cam-ajustado"]');
+  await a.esperar();
+  a.clicar('[data-a="cam-disparo"]');
+  await a.esperar(200);
+  assert.ok(a.vJ('ctx.cameraViva').suspeita, 'desconfiou');
+  a.E('contaSuspeita(view.camera, view.camera.suspeita)');   // a fala acabou (sem síntese no teste)
+  assert.ok(/segue sozinho em 8 s/.test(a.texto('.v3-cam-torta')));
+  await a.esperar(8300);
+  assert.strictEqual(a.vJ('ctx.cameraViva').suspeita, null, 'seguiu sozinho');
+  a.fechar();
+}, 15000);

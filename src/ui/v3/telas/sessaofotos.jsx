@@ -4,7 +4,7 @@
 // vai fotografar" e o fim). Decisões da captura: docs/redesign-3/02-captura.md.
 
 import { ic } from '../icones.jsx';
-import { Acoes, Apoio, Botao, Cabecalho, Bloco, Faixa, Folha, Linha, Saida, Secao, Segmentos, Selo, Radios, radio } from '../base.jsx';
+import { Acoes, Apoio, Botao, Cabecalho, Bloco, Chave, Faixa, Folha, Linha, Saida, Secao, Segmentos, Selo, Radios, radio } from '../base.jsx';
 import { Foto } from '../foto.jsx';
 
 const QUEM = [
@@ -67,6 +67,7 @@ function NovaSessao({ ctx, s }) {
           </Apoio>
         </Secao>
       )}
+      <ModoLeve ctx={ctx} />
       <Secao titulo="A voz" nota="a três metros, ela é quem guia">
         {n.voz === 'ouviu?' ? <>
           <Apoio>Afaste-se como na hora das fotos. Você ouviu “Pose 1 de {n.total}”?</Apoio>
@@ -291,6 +292,20 @@ export function FolhaQualPose({ ctx, f }) {
         ))}
       </div>
     </Folha>
+  );
+}
+
+/** A chave do modo leve na nova sessão: ligar, ou desligar e tentar a câmera completa. */
+function ModoLeve({ ctx }) {
+  const m = ctx.modoLeveV3();
+  return (
+    <Secao titulo="A câmera">
+      <Chave titulo="Modo leve" ligada={m.ligado} data-a="modo-leve"
+             apoio={m.ligado ? 'Tela e detecção mais devagar, para celular que trava. A foto sai na qualidade cheia.'
+               : m.nunca ? 'Desligado por você: não liga sozinho, nem se travar.'
+               : 'Liga sozinho se o celular ficar no limite.'}
+             aoMudar={on => (on ? ctx.ligaModoLeve() : ctx.desligaModoLeve())} />
+    </Secao>
   );
 }
 

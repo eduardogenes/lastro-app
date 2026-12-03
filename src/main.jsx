@@ -17557,6 +17557,7 @@ function esperaParadoEDispara(c, contagemFixa) {
 /** Desliga a câmera e cancela a contagem. Toda saída passa por aqui. */
 function encerraCamera() {
   tiraMarcaDaCamera();
+  paraContaDaSuspeita();
   modoDeAudioDaSessao(false);
   if (!S.sessao) soltarTela();          // o treino aberto continua segurando a tela
   try { const ss = sintese(); if (ss) ss.cancel(); } catch (e) {}
@@ -17714,7 +17715,8 @@ async function conferirQuedaDaCamera() {
   try { m = JSON.parse(localStorage.getItem(CHAVE_CAMERA_VIVA) || 'null'); } catch (e) { m = null; }
   tiraMarcaDaCamera();
   if (!m || m.fundo || !m.d || Date.now() - (m.em || 0) > 3 * 3600000) return;
-  try { localStorage.setItem(CHAVE_CAMERA_LEVE, JSON.stringify({ porque: 'caiu', em: Date.now() })); } catch (e) { /* ok */ }
+  const nunca = leveDesligadoPorVoce();
+  if (!nunca) { try { localStorage.setItem(CHAVE_CAMERA_LEVE, JSON.stringify({ porque: 'caiu', em: Date.now() })); } catch (e) { /* ok */ } }
   const ses = sessaoDe(S.protocolo.sessoes, m.d);
   const p = poseDe(m.pose);
   if (ses) {
@@ -17723,7 +17725,7 @@ async function conferirQuedaDaCamera() {
     await save();
   }
   avisoComAcao('A câmera fechou sozinha' + (p ? ' em ' + p.n : '') + ', com ' + (m.feitas || 0) + ' foto' + (m.feitas === 1 ? '' : 's') +
-    ' guardada' + (m.feitas === 1 ? '' : 's') + '. Elas ficaram; a câmera volta no modo leve.', 'Continuar', function () {
+    ' guardada' + (m.feitas === 1 ? '' : 's') + '. Elas ficaram' + (nunca ? '.' : '; a câmera volta no modo leve.'), 'Continuar', function () {
     if (!view.protocolo) CTX.abreProtocolo();
   });
 }
@@ -18133,8 +18135,15 @@ const LADO_MINIMO_DA_FOTO = 1000;
 // 144×192 e desligava a detecção; com as correções, ele não vale mais.
 const CHAVE_CAMERA_LEVE = 'lastro-camera-leve-2';
 function cameraLeveLembrada() { try { return !!localStorage.getItem(CHAVE_CAMERA_LEVE); } catch (e) { return false; } }
+/**
+ * DESLIGADO POR VOCÊ (pedido do dono, 03/12/2026): quem desliga o modo leve
+ * quer tentar a câmera completa, e o app respeita — ele não liga sozinho de
+ * novo, nem depois de uma queda. Ligar de volta é na nova sessão ou na câmera.
+ */
+const CHAVE_LEVE_NUNCA = 'lastro-camera-leve-nunca';
+function leveDesligadoPorVoce() { try { return !!localStorage.getItem(CHAVE_LEVE_NUNCA); } catch (e) { return false; } }
 function ligaModoLeve(c, porque) {
-  if (!c || c.leve) return;
+  if (!c || c.leve || leveDesligadoPorVoce()) return;
   c.leve = porque || 'lenta';
   c.pintadaEm = 0;
   try { localStorage.setItem(CHAVE_CAMERA_LEVE, JSON.stringify({ porque: c.leve, em: Date.now() })); } catch (e) { /* ok */ }
@@ -18144,9 +18153,19 @@ function ligaModoLeve(c, porque) {
 /** Quem quiser de volta a câmera completa (o aparelho trocado, por exemplo). */
 CTX.desligaModoLeve = function () {
   const c = view.camera;
-  try { localStorage.removeItem(CHAVE_CAMERA_LEVE); } catch (e) { /* ok */ }
-  if (c) { c.leve = false; render(); }
+  try { localStorage.removeItem(CHAVE_CAMERA_LEVE); localStorage.setItem(CHAVE_LEVE_NUNCA, '1'); } catch (e) { /* ok */ }
+  if (c) c.leve = false;
+  render();
 };
+/** Ligar o modo leve à mão (e voltar a deixar o app ligá-lo sozinho). */
+CTX.ligaModoLeve = function () {
+  try { localStorage.removeItem(CHAVE_LEVE_NUNCA); localStorage.setItem(CHAVE_CAMERA_LEVE, JSON.stringify({ porque: 'voce', em: Date.now() })); } catch (e) { /* ok */ }
+  const c = view.camera;
+  if (c) { c.leve = 'voce'; c.pintadaEm = 0; }
+  render();
+};
+/** A chave da nova sessão: ligado agora, e se foi desligado por você. */
+CTX.modoLeveV3 = function () { return { ligado: cameraLeveLembrada(), nunca: leveDesligadoPorVoce() }; };
 
 /**
  * OS PIXELS DA FOTO (F27): a foto de verdade, pelo `takePhoto` da câmera
@@ -18260,7 +18279,7 @@ async function guardaESegue(c, v, reduzida, jaClicou) {
   c.giro = prox ? (giroEntre(era, prox) || null) : null;
   // A POSE QUE NÃO BATE (02/12/2026): pelos pontos do corpo no disparo, de
   // frente, de costas ou de perfil. Quando não é o que a pose pede, a voz diz
-  // na hora e a sequência espera a escolha — antes que vire duas fotos trocadas.
+  // na hora e a sequência espera um pouco (sem toque, segue: `contaSuspeita`) — antes que vire duas fotos trocadas.
   const vista = deteccaoAtiva(c) ? orientacaoDoCorpo(c.det.pts) : null;
   const pedida = orientacaoDaPose((poseDe(era) || {}).giro);
   if (vista && vista !== pedida) {
@@ -18269,7 +18288,12 @@ async function guardaESegue(c, v, reduzida, jaClicou) {
     clearTimeout(falaT); falaT = null;
     c.fim = false;
     render();
-    falaTexto('Essa parece ' + (vista === 'perfil' ? 'de perfil' : vista === 'costas' ? 'de costas' : 'de frente') + '. A pose pedida era ' + c.suspeita.n + '.');
+    // NÃO TRAVA A SESSÃO (pedido do dono, 03/12/2026): pode ser falso alarme.
+    // Depois da fala, uma contagem: sem toque, a sessão segue sozinha — quem
+    // quer refazer toca; quem está certo só fica parado e espera.
+    const s0 = c.suspeita;
+    falaTexto('Essa parece ' + (vista === 'perfil' ? 'de perfil' : vista === 'costas' ? 'de costas' : 'de frente') + '. A pose pedida era ' + s0.n +
+      '. Se estiver certa, fique parado: segue sozinho.', false, function () { contaSuspeita(c, s0); });
     return;
   }
   if (c.quem === 'alguem') {
@@ -18370,10 +18394,27 @@ CTX.retomaFalaDaCamera = function () {
   falaPose(v.pose);
 };
 
+/** Segundos que o aviso de pose que não bate espera antes de seguir sozinho. */
+const ESPERA_DA_SUSPEITA = 8;
+let suspeitaT = null;
+function contaSuspeita(c, s0) {
+  clearInterval(suspeitaT);
+  if (view.camera !== c || c.suspeita !== s0) return;
+  s0.resta = ESPERA_DA_SUSPEITA; render();
+  suspeitaT = setInterval(function () {
+    if (view.camera !== c || c.suspeita !== s0) { clearInterval(suspeitaT); suspeitaT = null; return; }
+    s0.resta--;
+    if (s0.resta <= 0) { clearInterval(suspeitaT); suspeitaT = null; CTX.seguirSuspeita(); return; }
+    render();
+  }, 1000);
+}
+function paraContaDaSuspeita() { clearInterval(suspeitaT); suspeitaT = null; }
+
 /** A pose que não bateu: refazer a mesma pose. */
 CTX.refazSuspeita = function () {
   const c = view.camera, v = view.protocolo;
   if (!c || !v || !c.suspeita) return;
+  paraContaDaSuspeita();
   const pose = c.suspeita.pose;
   c.suspeita = null;
   voltaParaPose(c, v, pose);
@@ -18382,6 +18423,7 @@ CTX.refazSuspeita = function () {
 CTX.outraPoseSuspeita = function () {
   const c = view.camera;
   if (!c || !c.suspeita) return;
+  paraContaDaSuspeita();
   const pose = c.suspeita.pose;
   c.suspeita = null; render();
   CTX.abreFolha({ k: 'qualPose', id: pose, camera: true });
@@ -18390,6 +18432,7 @@ CTX.outraPoseSuspeita = function () {
 CTX.seguirSuspeita = function () {
   const c = view.camera, v = view.protocolo;
   if (!c || !c.suspeita) return;
+  paraContaDaSuspeita();
   const s0 = c.suspeita;
   c.suspeita = null;
   render();
@@ -18595,7 +18638,7 @@ CTX.cameraViva = function () {
     confira: [CONFERE_SEMPRE, ((c.miniatura && lista.filter(function (p) { return p.id === c.miniatura.pose; })[0]) || lista[i]).confira].filter(Boolean),
     erroComum: lista[i].erro,
     torta: c.torta ? { txt: c.torta.txt } : null,
-    suspeita: c.suspeita ? { vista: c.suspeita.vista, n: c.suspeita.n } : null,
+    suspeita: c.suspeita ? { vista: c.suspeita.vista, n: c.suspeita.n, resta: c.suspeita.resta == null ? null : c.suspeita.resta } : null,
     leve: !!c.leve,
     // a voz não saiu: a frase vai na tela, com o que conferir no iPhone
     semVoz: c.semVoz ? c.semVoz.txt : null,
