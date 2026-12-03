@@ -232,3 +232,30 @@ test('refazer uma foto pelo fim abre a câmera com o disparo, e só depois dele 
   assert.ok(a.$('[data-a="cam-ver-sessao"]'), 'refeita, a sessão está completa de novo');
   a.fechar();
 });
+
+/** Uma síntese de voz falsa: guarda o que foi falado; `muda` não dispara o início (o iPhone que engoliu a fala). */
+function vozFalsa(a, muda) {
+  a.E(`window.__falas = []; window.__falaPresa = null;
+    window.SpeechSynthesisUtterance = function (t) { this.text = t; };
+    window.speechSynthesis = { speaking: false, pending: false, cancel: function () {}, resume: function () {}, getVoices: function () { return []; },
+      speak: function (u) { __falas.push(u.text); ${muda ? '' : 'setTimeout(function () { u.onstart && u.onstart(); u.onend && u.onend(); }, 5);'} } };`);
+}
+
+test('a voz é liberada NO TOQUE que abre a câmera, antes de a câmera abrir (o iPhone exige)', async () => {
+  const a = await novaSessao(function (a) { vozFalsa(a, false); });
+  a.E("window.__falasAntes = null; (function () { const md = navigator.mediaDevices, g = md.getUserMedia; md.getUserMedia = function () { window.__falasAntes = __falas.slice(); return g.apply(md, arguments); }; })()");
+  await abreCamera(a);
+  assert.deepStrictEqual(a.J('window.__falasAntes'), [' '], 'a fala muda sai antes de qualquer espera');
+  assert.ok(a.J('window.__falas').length >= 2, 'e depois a instrução de verdade');
+  a.fechar();
+});
+
+test('a voz que não sai vira aviso na câmera, com a frase', async () => {
+  const a = await novaSessao(function (a) { vozFalsa(a, true); });
+  await abreCamera(a);
+  await a.esperar(2700);
+  const c = a.vJ('ctx.cameraViva');
+  assert.ok(c.semVoz && c.semVoz.length > 5, 'a frase que devia ter sido dita');
+  assert.ok(a.texto('.v3-cam-aviso').includes('A voz não saiu'));
+  a.fechar();
+}, 10000);

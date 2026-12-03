@@ -44,12 +44,16 @@ const PEDIDO: MediaStreamConstraints = {
   audio: false,
   video: {
     facingMode: { ideal: 'environment' },
-    // O sensor inteiro (04/11, F27): no iPhone dele a imagem ao vivo vem em
-    // 3024×4032 a 30 quadros, e foi assim que o `takePhoto` funcionou no teste
-    // (a página `teste-camera.html`, retirada depois). É também a reserva: quando a foto de
-    // verdade falha, o quadro do vídeo já vem na resolução cheia.
-    width: { ideal: 4032 },
-    height: { ideal: 3024 }
+    // O quadro VIVO em 1920×1440, e não o sensor inteiro (02/12/2026). Pedido
+    // em 4032×3024 (04/11, F27), o iPhone 11 Pro Max dele levava 12 megapixels
+    // a 30 quadros só para enquadrar, e a tela redesenhava esse quadro a cada
+    // quadro: o aparelho esquentava e a sessão travava cada vez mais. A foto
+    // de verdade continua vindo do `takePhoto`, que pede o maior tamanho que a
+    // câmera diz ter (`tiraFoto`); o quadro só é a reserva, e 1440×1920 em pé
+    // ainda cobre os 1440 da cópia da tela. O tamanho real de cada foto fica
+    // gravado (`Captura.l/a`), e é por lá que se confere.
+    width: { ideal: 1920 },
+    height: { ideal: 1440 }
   }
 };
 
@@ -169,9 +173,18 @@ export async function tiraFoto(stream: MediaStream | null | undefined, prazo?: n
     const IC = (globalThis as unknown as { ImageCapture?: new (t: MediaStreamTrack) => { takePhoto?: () => Promise<Blob> } }).ImageCapture;
     const t = stream && typeof stream.getVideoTracks === 'function' ? stream.getVideoTracks()[0] : null;
     if (typeof IC !== 'function' || !t || t.readyState === 'ended') return null;
-    const ic = new IC(t);
+    const ic = new IC(t) as { takePhoto?: (o?: Record<string, number>) => Promise<Blob>; getPhotoCapabilities?: () => Promise<{ imageWidth?: { max?: number }; imageHeight?: { max?: number } }> };
     if (typeof ic.takePhoto !== 'function') return null;
-    const pedido = ic.takePhoto();
+    // o maior tamanho que a câmera diz ter: o quadro vivo agora é menor que o
+    // sensor, e a foto não pode herdar o tamanho dele
+    let tam: Record<string, number> | undefined;
+    try {
+      const cap = typeof ic.getPhotoCapabilities === 'function' ? await ic.getPhotoCapabilities() : null;
+      const l = cap && cap.imageWidth && cap.imageWidth.max, a = cap && cap.imageHeight && cap.imageHeight.max;
+      if (l && a) tam = { imageWidth: l, imageHeight: a };
+    } catch (e) { tam = undefined; }
+    const tira = ic.takePhoto.bind(ic);
+    const pedido = (tam ? tira(tam).catch(function () { return tira(); }) : tira()) as Promise<Blob>;
     // a promessa que perdeu a corrida ainda pode falhar depois: sem isto, vira
     // rejeição solta
     pedido.catch(function () {});

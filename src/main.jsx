@@ -1786,6 +1786,10 @@ async function reconciliaFotos() {
  */
 async function reconciliaCorpo() {
   if (!NUVEM.sessao() || !S.protocolo) return;
+  // Com a câmera aberta, nada sobe (02/12/2026): subir 4,7 MB de original e
+  // revirar o cache de todas as sessões a cada foto disputava o aparelho com a
+  // câmera. Ao fechar a câmera, a subida corre (`CTX.fechaCamera`).
+  if (view.camera) return;
   // A LIXEIRA PRIMEIRO: a foto apagada só sai do endereço dela no bucket depois
   // que a cópia da lixeira subiu. Na ordem inversa, um aparelho que caísse no
   // meio a perderia.
@@ -1806,6 +1810,7 @@ async function reconciliaCorpo() {
       if (!ref || !ref.v) continue;
       const k = 'corpo:' + ses.d + ':' + pose;
       const confirmada = sync.fotos[k];
+      if (confirmada === ref.v) continue;     // já está no bucket: nem abre o cache
       // Só sobem bytes que este aparelho SABE que são desta versão: antes, o
       // aparelho com a pose antiga a subia por cima da pose refeita no outro.
       const aqui = await CORPO.versaoAqui(ses.d, pose, ref.ext);
@@ -17322,6 +17327,8 @@ function esperaParadoEDispara(c, contagemFixa) {
 
 /** Desliga a câmera e cancela a contagem. Toda saída passa por aqui. */
 function encerraCamera() {
+  modoDeAudioDaSessao(false);
+  try { const ss = sintese(); if (ss) ss.cancel(); } catch (e) {}
   clearTimeout(contagemT); contagemT = null;
   clearTimeout(falaT); falaT = null;
   clearTimeout(miniaturaT); miniaturaT = null;
@@ -17378,6 +17385,8 @@ CTX.abreCamera = async function () {
   // A permissão de movimento só pode ser pedida DENTRO do toque (iOS): antes
   // de qualquer await, ou o pedido é recusado sem nem perguntar.
   const podeNivel = NIVEL.pedePermissao();
+  // a voz e o som também só são liberados dentro do toque (ver `liberaVoz`)
+  liberaVoz();
   const fd = fantasmaDaPose(v.pose, v.d, quemTira);
   const hoje = sessaoDe(S.protocolo.sessoes, v.d);
   view.camera = {
@@ -17429,7 +17438,7 @@ CTX.ajustado = function () {
   const c = view.camera, v = view.protocolo;
   if (!c || !v || !c.ajuste) return;
   if (c.v3 && !liberadoNoToque(c)) return;
-  preparaAudio();
+  liberaVoz();
   c.ajuste = false;
   render();
   falaPose(v.pose);
@@ -17439,7 +17448,7 @@ CTX.ajustado = function () {
 CTX.repeteFala = function () {
   const c = view.camera, v = view.protocolo;
   if (!c || !v) return;
-  preparaAudio();
+  liberaVoz();
   if (c.ajuste) falaTexto(FALA_DO_AJUSTE);
   else falaPose(v.pose);
 };
@@ -17448,6 +17457,7 @@ CTX.fechaCamera = function () {
   encerraCamera();
   view.camera = null;
   render(); saiDoDestino('camera');
+  reconciliaCorpo();                     // o que a sessão tirou sobe agora
 };
 
 CTX.setGradeDaCamera = function (on) { view.camera.grade = !!on; render(); };
@@ -17537,14 +17547,101 @@ function falaTexto(texto, junto, aoAcabar) {
     aoAcabar();
   };
   if (aoAcabar) t = setTimeout(fim, duracaoDaFala(texto));
+  ultimaFala = String(texto || '');
   try {
-    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
+    const ss = sintese();
+    if (!ss) { vozFalhou('sem voz neste aparelho'); return; }
     const u = new SpeechSynthesisUtterance(texto);
     u.lang = 'pt-BR';
-    if (aoAcabar) { u.onend = fim; u.onerror = fim; }
-    if (!junto) window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(u);
+    const voz = vozPt();
+    if (voz) u.voice = voz;
+    u.rate = 1;
+    u.volume = 1;
+    // A fala viva fica PRESA aqui: o Safari descarta a frase que perde a última
+    // referência no meio, e aí nem a voz termina nem o `onend` chega.
+    falaViva = u;
+    let comecou = false;
+    u.onstart = function () { comecou = true; vozOk(); };
+    u.onend = function () { if (falaViva === u) falaViva = null; if (aoAcabar) fim(); };
+    u.onerror = function (e) {
+      if (falaViva === u) falaViva = null;
+      // "interrupted"/"canceled" é a fala seguinte cortando esta: não é falha
+      const motivo = e && e.error;
+      if (motivo !== 'interrupted' && motivo !== 'canceled') vozFalhou(motivo || 'erro');
+      if (aoAcabar) fim();
+    };
+    // Sem `onstart` em 2,5 s, a voz não saiu (o iPhone engoliu): a tela avisa e
+    // mostra a frase, em vez de a pessoa ficar a três metros sem saber nada.
+    if (!junto) setTimeout(function () { if (!comecou && falaViva === u) vozFalhou('não começou'); }, 2500);
+    // O Safari às vezes deixa a síntese "pausada" depois de uma interrupção
+    // (a câmera abrindo, uma notificação): sem o resume, tudo fica mudo.
+    try { ss.resume(); } catch (e) {}
+    const ocupada = ss.speaking || ss.pending;
+    if (!junto && ocupada) {
+      ss.cancel();
+      // No WebKit, falar no mesmo instante do cancel perde a frase nova.
+      setTimeout(function () { try { ss.speak(u); } catch (e) {} }, 80);
+    } else {
+      ss.speak(u);
+    }
+  } catch (e) { vozFalhou('erro'); }
+}
+
+// ---------- a voz da sessão de fotos (o que a deixava muda, 02/12/2026) ----------
+// No iPhone a síntese de voz só é LIBERADA por uma fala que nasce dentro de um
+// toque. A primeira fala da câmera vinha depois de abrir a câmera e acertar o
+// zoom — dois `await` depois do toque —, e quando era a primeira fala daquela
+// abertura do app ela saía muda, e todas as seguintes também. Por isso o toque
+// que abre a câmera LIBERA a voz e o som antes de qualquer espera.
+let falaViva = null, vozLiberada = false, ultimaFala = '';
+function sintese() {
+  return typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined' ? window.speechSynthesis : null;
+}
+let vozEscolhida = null;
+/** A voz em português do Brasil, quando o aparelho lista uma; senão a do sistema decide pelo `lang`. */
+function vozPt() {
+  if (vozEscolhida) return vozEscolhida;
+  const ss = sintese(); if (!ss || typeof ss.getVoices !== 'function') return null;
+  const vs = ss.getVoices() || [];
+  const br = vs.filter(function (v) { return /^pt[-_]BR/i.test(v.lang); });
+  vozEscolhida = br.filter(function (v) { return v.localService; })[0] || br[0] || vs.filter(function (v) { return /^pt/i.test(v.lang); })[0] || null;
+  return vozEscolhida;
+}
+/** Dentro do toque: uma fala muda libera a síntese; o som e a sessão de áudio também. */
+function liberaVoz() {
+  preparaAudio();
+  modoDeAudioDaSessao(true);
+  const ss = sintese();
+  if (!ss || vozLiberada) return;
+  try {
+    const u = new SpeechSynthesisUtterance(' ');
+    u.volume = 0; u.lang = 'pt-BR';
+    ss.speak(u);
+    vozLiberada = true;
+    if (typeof ss.addEventListener === 'function') ss.addEventListener('voiceschanged', function () { vozEscolhida = null; });
   } catch (e) {}
+}
+/**
+ * Com a câmera aberta, o som da sessão (voz, bipes, obturador) toca mesmo com
+ * a chave de silêncio do iPhone ligada: sem isso o bipe da contagem e o
+ * obturador, que são Web Audio, ficavam mudos no silencioso. Ao fechar a
+ * câmera, volta ao normal (`auto`). Só no Safari que tem `audioSession` (iOS 17).
+ */
+function modoDeAudioDaSessao(ligado) {
+  try {
+    const as = typeof navigator !== 'undefined' ? navigator.audioSession : null;
+    if (as && 'type' in as) as.type = ligado ? 'playback' : 'auto';
+  } catch (e) {}
+}
+/** A voz não saiu: a câmera mostra a frase e o caminho (volume, silêncio). Uma vez por fala. */
+function vozFalhou(motivo) {
+  const c = view.camera; if (!c) return;
+  c.semVoz = { txt: ultimaFala, motivo: String(motivo || '') };
+  render();
+}
+function vozOk() {
+  const c = view.camera;
+  if (c && c.semVoz) { c.semVoz = null; render(); }
 }
 /** Quanto uma frase leva para ser dita em português, com folga: uns 13 caracteres por segundo. */
 function duracaoDaFala(texto) { return 1500 + String(texto || '').length * 75; }
@@ -17624,7 +17721,7 @@ CTX.disparaCamera = function (origem) {
   if (!c || !c.pronta || c.contagem != null) return;
   if (origem === 'toque') toqueEm = agoraMs();
   else if (agoraMs() - toqueEm < 1000) return;
-  preparaAudio();                      // o gesto de toque é o que libera o áudio
+  liberaVoz();                         // o gesto de toque é o que libera o áudio e a voz
   // no visual novo, o botão só vale com as três luzes verdes (ou "mesmo assim")
   if (c.v3 && !liberadoNoToque(c)) return;
   // Com alguém tirando, um toque é UMA foto, e nada sai sozinho (pedido do
@@ -17721,8 +17818,9 @@ async function capturaAgora() {
  */
 async function pixelsDaCamera(el, dados) {
   const t0 = Date.now();
-  const pQuadro = CORPO.reduzDoVideo(el);
-  pQuadro.catch(function () {});
+  // a reserva é o quadro DESTE instante, congelado sem codificar: só vira
+  // arquivo se a foto de verdade falhar (antes as duas eram processadas juntas)
+  const quadro = CORPO.congela(el);
   const foto = await CAM.tiraFoto(streamCamera);
   let r = null, original = null;
   if (foto) {
@@ -17731,7 +17829,7 @@ async function pixelsDaCamera(el, dados) {
       if (!deitada(daFoto) && daFoto.a && Math.abs(daFoto.l / daFoto.a - 0.75) < 0.02) { r = daFoto; original = foto; }
     } catch (e) {}
   }
-  if (!r) r = await pQuadro;
+  if (!r) r = await CORPO.reduzDoQuadro(quadro);
   const out = Object.assign(r, { via: 'app', origem: original ? 'foto' : 'quadro' }, dados);
   if (original) {
     // a foto leva uma fração de segundo depois do toque, e o empurrão do dedo
@@ -18047,6 +18145,8 @@ CTX.cameraViva = function () {
     confira: [CONFERE_SEMPRE, ((c.miniatura && lista.filter(function (p) { return p.id === c.miniatura.pose; })[0]) || lista[i]).confira].filter(Boolean),
     erroComum: lista[i].erro,
     torta: c.torta ? { txt: c.torta.txt } : null,
+    // a voz não saiu: a frase vai na tela, com o que conferir no iPhone
+    semVoz: c.semVoz ? c.semVoz.txt : null,
     miniatura: c.miniatura ? {
       url: c.miniatura.url, tremida: c.miniatura.tremida,
       pose: (lista.filter(function (p) { return p.id === c.miniatura.pose; })[0] || {}).n || ''

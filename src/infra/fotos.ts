@@ -255,7 +255,7 @@ export interface Reduzida {
 }
 
 /** Uma origem pronta para desenhar, com o tamanho em que ela é VISTA. */
-interface Origem { img: CanvasImageSource; l: number; a: number; disse: { l: number; a: number }; solta: () => void; }
+export interface Origem { img: CanvasImageSource; l: number; a: number; disse: { l: number; a: number }; solta: () => void; }
 
 function ehVideo(x: unknown): x is HTMLVideoElement {
   return typeof HTMLVideoElement !== 'undefined' && x instanceof HTMLVideoElement;
@@ -337,11 +337,22 @@ async function abre(fonte: ImageBitmapSource, emPe: boolean): Promise<Origem> {
  * @param opcoes.emPe o vídeo vira um quadro em pé (ver `quadroDoVideo`). Só a
  *   câmera do protocolo pede: a foto do aparelho e a da lousa podem ser deitadas.
  */
-export async function reduzPara(fonte: ImageBitmapSource, ladoMaior: number, opcoes?: { emPe?: boolean }): Promise<Reduzida> {
+/**
+ * O quadro em pé do vídeo, CONGELADO agora e sem codificar (02/12/2026): a
+ * reserva da foto da câmera é pega no instante do toque, mas só vira arquivo
+ * se a foto de verdade falhar. Antes as duas eram decodificadas e codificadas
+ * juntas a cada disparo, no meio da sessão.
+ */
+export function congelaQuadro(v: HTMLVideoElement): Origem { return quadroDoVideo(v); }
+
+/** WebP que o navegador não sabe fazer (o Safari): lembrado, para não codificar PNG à toa a cada foto. */
+let semWebp = false;
+
+export async function reduzPara(fonte: ImageBitmapSource, ladoMaior: number, opcoes?: { emPe?: boolean; origem?: Origem }): Promise<Reduzida> {
   // `ImageBitmapSource` e não `Blob`: a câmera interna entrega um <video>, e
   // deixá-la passar direto evita uma codificação a mais só para virar arquivo.
   // O resto do caminho — passos de redução, WebP/JPEG, achatamento — é o mesmo.
-  const o = await abre(fonte, !!(opcoes && opcoes.emPe));
+  const o = opcoes && opcoes.origem ? opcoes.origem : await abre(fonte, !!(opcoes && opcoes.emPe));
   try {
     if (!o.l || !o.a) throw new Error('a imagem chegou sem tamanho');
     const escala = Math.min(1, ladoMaior / Math.max(o.l, o.a));
@@ -352,8 +363,9 @@ export async function reduzPara(fonte: ImageBitmapSource, ladoMaior: number, opc
     const ctx = desenha(tela, o.img, o.l, o.a, l, a);
     const brilho = brilhoMedio(ctx, l, a);
 
-    const webp = await new Promise<Blob | null>(function (ok) {
+    const webp = semWebp ? null : await new Promise<Blob | null>(function (ok) {
       tela.toBlob(function (b) {
+        if (b && b.type !== 'image/webp') semWebp = true;
         // `toBlob` devolve PNG quando não sabe o tipo pedido, e PNG de foto é
         // enorme: conferir o tipo do que voltou é o que evita guardar 200 KB
         // achando que são 6. WebP também é o que preserva transparência, que é

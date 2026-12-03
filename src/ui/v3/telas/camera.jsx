@@ -79,7 +79,9 @@ export function CameraV3({ ctx }) {
     const v = video.current;
     const s = ctx.streamDaCamera();
     if (!v || !s) return;
-    try { if (v.srcObject !== s) v.srcObject = s; } catch (e) {}
+    // play só quando o stream muda (ou o vídeo parou): chamado a cada desenho,
+    // pesava no iPhone durante a sessão inteira
+    try { if (v.srcObject !== s) v.srcObject = s; else if (!v.paused) return; } catch (e) {}
     try { const p = v.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
   });
 
@@ -105,7 +107,8 @@ export function CameraV3({ ctx }) {
 
   // o aviso de cima: um só, o mais importante
   let aviso = null;
-  if (d.preta) aviso = { icone: ic.x, t: 'A ' + d.preta.toLowerCase() + ' saiu preta.', s: 'Ela volta no fim.' };
+  if (d.semVoz) aviso = { icone: ic.som, t: d.semVoz, s: 'A voz não saiu. Confira o volume do iPhone e toque no alto-falante para repetir.' };
+  else if (d.preta) aviso = { icone: ic.x, t: 'A ' + d.preta.toLowerCase() + ' saiu preta.', s: 'Ela volta no fim.' };
   else if (d.torta) aviso = null;
   else if (x.completa && !correndo) aviso = { ok: true, icone: ic.ok, t: 'As ' + d.total + ' estão guardadas.', s: d.miniatura ? 'dá para refazer a última no canto' : null };
   else if (x.forcado && falta) aviso = { icone: ic.x, t: 'Fora do padrão: ' + x.apagadas.map(k => NOME[k]).join(', ') + ' sem acertar.', s: 'fica anotado em cada foto' };

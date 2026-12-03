@@ -15,7 +15,7 @@
 // volta. É a mesma relação que o app já tem com a nuvem em todo o resto —
 // exceto que aqui a poda é deliberada, e não um acidente do sistema.
 
-import { reduzPara, CABECALHO_DA_VERSAO, type Reduzida } from './fotos';
+import { reduzPara, congelaQuadro, CABECALHO_DA_VERSAO, type Origem, type Reduzida } from './fotos';
 import type { FotoRef, PoseId } from '../dominio/tipos';
 
 /** Cache próprio: dado do usuário, não asset do build — não leva versão no nome. */
@@ -61,6 +61,12 @@ function temCache(): boolean {
 /** Reduz o que veio da câmera do sistema, no teto do corpo. */
 export function reduz(arquivo: Blob): Promise<Reduzida> {
   return reduzPara(arquivo, LADO_MAIOR);
+}
+
+/** O quadro em pé congelado agora; vira arquivo só se precisar (`reduzDoQuadro`). */
+export function congela(v: HTMLVideoElement): Origem { return congelaQuadro(v); }
+export function reduzDoQuadro(o: Origem): Promise<Reduzida> {
+  return reduzPara(o.img as ImageBitmapSource, LADO_MAIOR, { origem: o });
 }
 
 /** O mesmo, a partir do quadro vivo da câmera interna. */
