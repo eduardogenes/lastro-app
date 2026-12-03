@@ -28,25 +28,51 @@ function Mini({ serie }) {
 export function CorpoV3({ ctx }) {
   const c = ctx.corpoV3();
   const [peso, setPeso] = useState(null);
-  const v = peso == null ? c.peso.valor : peso;
-  const mexeu = peso != null && Math.abs(peso - c.peso.valor) > 0.001;
+  // o dia da pesagem: null é hoje; outro dia entra no dia dele (pesagem esquecida)
+  const [dia, setDia] = useState(null);
+  const outro = dia ? ctx.pesoDoDiaV3(dia) : null;
+  const base = outro ? outro.valor : c.peso.valor;
+  const v = peso == null ? base : peso;
+  const mexeu = peso != null && Math.abs(peso - base) > 0.001;
+  const escolheDia = d => { setDia(d && d !== c.peso.diaDeHoje ? d : null); setPeso(null); };
   const abreQuadro = k => k === 'peso' ? ctx.abreEvolucao() : k === 'cintura' ? ctx.abreMedida('cintura') : ctx.abreMedida('bio');
+  const dias = ctx.diasDePesoV3(dia || c.peso.diaDeHoje);
   return (
     <div class="v3">
       <Bloco cor="corpo" chave="corpo" linha0={<><span>Corpo</span><span>{c.peso.ultima}</span></>}>
         <div class="v3-gigante v3-n v3-corpo-peso" aria-live="polite">{virgula(v)}<small>kg</small></div>
-        <Regua min={Math.max(20, Math.floor(c.peso.valor - 20))} max={Math.ceil(c.peso.valor + 20)} passo={0.1} cada={1} largura={12}
+        <Regua min={Math.max(20, Math.floor(base - 20))} max={Math.ceil(base + 20)} passo={0.1} cada={1} largura={12}
                valor={v} aoMudar={setPeso} rotulo="peso em kg" passos={false} />
+        <div class="v3-peso-dias" role="radiogroup" aria-label="Dia da pesagem">
+          {dias.map(d => (
+            <button key={d.dia} role="radio" aria-checked={d.on ? 'true' : 'false'} data-a={'peso-dia-' + d.dia} onClick={() => escolheDia(d.dia)}
+                    aria-label={d.n + (d.tem ? ', já tem pesagem' : ', sem pesagem')}>
+              {d.n}{d.tem && <i aria-hidden="true" />}
+            </button>
+          ))}
+          <label class="v3-peso-outra">Outra data
+            <input id="peso-data" type="date" max={c.peso.diaDeHoje} value={dia || ''} aria-label="Pesagem de outra data"
+                   onChange={ev => { const x = ev.currentTarget.value; if (x && x <= c.peso.diaDeHoje) escolheDia(x); }} />
+          </label>
+        </div>
         {/* antes de mexer, a espera diz o que fazer; mexida, grava; já pesado,
-            o principal cheio abre a correção da pesagem de hoje */}
+            o principal cheio abre a correção da pesagem daquele dia */}
         <Acoes>
-          {mexeu
-            ? <Botao data-a="corpo-pesa" onClick={() => { ctx.pesaHoje(v); setPeso(null); }}>
-                {(c.peso.hoje ? 'Corrigir para ' : 'Guardar ') + virgula(v) + ' kg'}
-              </Botao>
-            : c.peso.hoje
-              ? <Botao data-a="corpo-pesa" aria-label={'Guardado hoje, ' + virgula(c.peso.valor) + ' quilos. Corrigir'} onClick={() => ctx.corrigePesoDeHoje()}>{ic.ok} Guardado hoje</Botao>
-              : <Botao data-a="corpo-pesa" espera aria-disabled="true">Arraste a régua para pesar hoje</Botao>}
+          {outro
+            ? (mexeu
+              ? <Botao data-a="corpo-pesa" onClick={() => { ctx.pesaNoDia(v, dia); setPeso(null); }}>
+                  {(outro.tem ? 'Corrigir ' + outro.data + ' para ' : 'Guardar ' + virgula(v) + ' kg em ' + outro.data) + (outro.tem ? virgula(v) + ' kg' : '')}
+                </Botao>
+              : outro.tem
+                ? <Botao data-a="corpo-pesa" aria-label={'Guardado em ' + outro.data + ', ' + virgula(outro.valor) + ' quilos. Corrigir'} onClick={() => ctx.corrigePesoDoDia(dia)}>{ic.ok} Guardado em {outro.data}</Botao>
+                : <Botao data-a="corpo-pesa" espera aria-disabled="true">Arraste a régua para o peso de {outro.data}</Botao>)
+            : mexeu
+              ? <Botao data-a="corpo-pesa" onClick={() => { ctx.pesaHoje(v); setPeso(null); }}>
+                  {(c.peso.hoje ? 'Corrigir para ' : 'Guardar ') + virgula(v) + ' kg'}
+                </Botao>
+              : c.peso.hoje
+                ? <Botao data-a="corpo-pesa" aria-label={'Guardado hoje, ' + virgula(c.peso.valor) + ' quilos. Corrigir'} onClick={() => ctx.corrigePesoDeHoje()}>{ic.ok} Guardado hoje</Botao>
+                : <Botao data-a="corpo-pesa" espera aria-disabled="true">Arraste a régua para pesar hoje</Botao>}
         </Acoes>
       </Bloco>
 

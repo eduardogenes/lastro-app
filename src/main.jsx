@@ -10772,6 +10772,7 @@ CTX.corpoV3 = function () {
     peso: {
       valor: ult ? ult.v : (medidaDoCorpo('peso').partida || 75),
       hoje: hoje,
+      diaDeHoje: hojeISO(),
       ultima: ult ? (hoje ? 'pesado hoje, ' + horaHHMM(ult.t).replace(':', 'h') : 'última: ' + rotuloDoDia(ult.t)) : 'nenhuma pesagem ainda',
       variacao: dPeso == null ? null : fmtSig(dPeso), serie: serie.filter(function (x) { return x != null; })
     },
@@ -10817,6 +10818,48 @@ CTX.pesaHoje = async function (v) {
   await save(); render();
   toast((corrigiu ? 'Pesagem de hoje corrigida: ' : 'Pesagem guardada: ') + fmtDec(n) + ' kg.');
   return true;
+};
+
+/**
+ * PESAR EM OUTRO DIA (pedido do dono, 02/12/2026): a pesagem esquecida entra
+ * no dia dela, sem hora (7h, como a que vem do assistente). Os sete dias para
+ * trás dizem quais já têm pesagem; uma data mais antiga vem do calendário.
+ */
+function instanteDoDiaPassado(dia) { return new Date(dia + 'T07:00:00').getTime(); }
+function pesagemDoDia(dia) { return (S.body.peso || []).filter(function (x) { return hojeISO(x.t) === dia; }).slice(-1)[0] || null; }
+CTX.diasDePesoV3 = function (escolhido) {
+  const out = [];
+  for (let i = 0; i < 7; i++) {
+    const t = Date.now() - i * 86400000;
+    const dia = hojeISO(t);
+    const p = pesagemDoDia(dia);
+    out.push({ dia: dia, n: i === 0 ? 'Hoje' : i === 1 ? 'Ontem' : rotuloDoDia(t), tem: !!p, on: dia === escolhido });
+  }
+  if (escolhido && !out.some(function (d) { return d.dia === escolhido; })) {
+    out.push({ dia: escolhido, n: fmtDate(instanteDoDiaPassado(escolhido)), tem: !!pesagemDoDia(escolhido), on: true });
+  }
+  return out;
+};
+/** O peso de um dia passado: o daquele dia, senão o último antes dele (o ponto de partida da régua). */
+CTX.pesoDoDiaV3 = function (dia) {
+  const p = pesagemDoDia(dia);
+  if (p) return { valor: p.v, tem: true, t: p.t, data: fmtDate(p.t) };
+  const fim = instanteDoDiaPassado(dia) + 86400000;
+  const antes = (S.body.peso || []).filter(function (x) { return x.t < fim; }).slice(-1)[0];
+  return { valor: antes ? antes.v : (S.body.peso || []).length ? S.body.peso[S.body.peso.length - 1].v : (medidaDoCorpo('peso').partida || 75), tem: false, t: null, data: fmtDate(instanteDoDiaPassado(dia)) };
+};
+CTX.pesaNoDia = async function (v, dia) {
+  if (!dia || dia === hojeISO()) return CTX.pesaHoje(v);
+  const n = Math.round(Number(v) * 10) / 10;
+  if (!isFinite(n) || n <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(dia) || dia > hojeISO()) return false;
+  const corrigiu = gravaMarca('peso', n, instanteDoDiaPassado(dia), null, true, null);
+  await save(); render();
+  toast((corrigiu ? 'Pesagem de ' : 'Pesagem guardada em ') + fmtDate(instanteDoDiaPassado(dia)) + (corrigiu ? ' corrigida: ' : ': ') + fmtDec(n) + ' kg.');
+  return true;
+};
+CTX.corrigePesoDoDia = function (dia) {
+  const p = pesagemDoDia(dia); if (!p) return;
+  CTX.abreFolha({ k: 'corrigeMarca', marca: 'peso', t: p.t, data: fmtDate(p.t), u: 'kg', valor: p.v });
 };
 
 /** O que se liga e desliga em "Mais medidas": as fitas, uma a uma, e as dobras juntas. */
