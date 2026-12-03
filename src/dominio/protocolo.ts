@@ -195,7 +195,8 @@ export const CONFERE_SEMPRE = 'nível verde · cabeça e pés nas linhas';
  * As falas de quem tem alguém fotografando (F22). Todas para a pessoa
  * fotografada: quem fotografa lê a tela (F19).
  */
-export const FALA_DO_AJUSTE = 'Fique no T, de frente para o celular, braços soltos. Espere o ajuste.';
+// falado, o "T" sozinho soa como "tê" e não se entende a três metros (03/12/2026)
+export const FALA_DO_AJUSTE = 'Fique na marca do chão, de frente para o celular, com os braços soltos. Espere o ajuste.';
 export const FALA_DO_FIM = 'Pronto. Sessão completa.';
 
 /**

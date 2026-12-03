@@ -69,6 +69,7 @@ function NovaSessao({ ctx, s }) {
       )}
       <ModoLeve ctx={ctx} />
       <Secao titulo="A voz" nota="a três metros, ela é quem guia">
+        <Vozes ctx={ctx} />
         {n.voz === 'ouviu?' ? <>
           <Apoio>Afaste-se como na hora das fotos. Você ouviu “Pose 1 de {n.total}”?</Apoio>
           <Acoes>
@@ -293,6 +294,26 @@ export function FolhaQualPose({ ctx, f }) {
       </div>
     </Folha>
   );
+}
+
+/**
+ * A VOZ QUE FALA (03/12/2026): as vozes em português do aparelho, da mais
+ * natural para a menos; tocar escolhe e já fala a primeira instrução. Sem uma
+ * voz "Melhorada" no aparelho, diz onde baixar (é grátis, nos Ajustes do iPhone).
+ */
+function Vozes({ ctx }) {
+  const vs = ctx.vozesV3();
+  if (!vs.length) return null;
+  const temMelhor = vs.some(v => v.melhor);
+  return <>
+    <div class="v3-cond v3-vozes" role="radiogroup" aria-label="Voz">
+      {vs.map(v => (
+        <button key={v.id} role="radio" aria-checked={v.on ? 'true' : 'false'} aria-pressed={v.on ? 'true' : 'false'} data-a="voz-escolhe"
+                onClick={() => ctx.escolheVoz(v.id)}>{v.n}{v.melhor ? ' · natural' : ''}</button>
+      ))}
+    </div>
+    {!temMelhor && <Apoio>Para uma voz bem mais natural, nos Ajustes do iPhone: Acessibilidade, Conteúdo Falado, Vozes, Português (Brasil). Baixe “Luciana (Melhorada)” ou “Felipe (Melhorada)”, volte e escolha aqui.</Apoio>}
+  </>;
 }
 
 /** A chave do modo leve na nova sessão: ligar, ou desligar e tentar a câmera completa. */

@@ -17855,7 +17855,8 @@ function falaTexto(texto, junto, aoAcabar) {
     u.lang = 'pt-BR';
     const voz = vozPt();
     if (voz) u.voice = voz;
-    u.rate = 1;
+    // um pouco mais devagar que o normal: a três metros, entender vale mais que pressa
+    u.rate = 0.92;
     u.volume = 1;
     // A fala viva fica PRESA aqui: o Safari descarta a frase que perde a última
     // referência no meio, e aí nem a voz termina nem o `onend` chega.
@@ -17898,15 +17899,51 @@ function sintese() {
   return typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined' ? window.speechSynthesis : null;
 }
 let vozEscolhida = null;
-/** A voz em português do Brasil, quando o aparelho lista uma; senão a do sistema decide pelo `lang`. */
+// AS VOZES DO IPHONE (03/12/2026, "não está natural"): desde o iOS 17 a lista
+// em português traz vozes de efeito (Eddy, Flo, Grandma, Rocko...), sintéticas
+// e difíceis de entender, e a primeira da lista podia ser uma delas. A ordem
+// agora é: a que a pessoa escolheu; senão a melhor natural (Melhorada/Premium
+// primeiro, depois Luciana e Felipe); as de efeito só se não houver outra.
+const VOZES_DE_EFEITO = /^(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|vovó|vovô|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox)\b/i;
+const CHAVE_VOZ = 'lastro-voz';
+function nomeDaVoz(v) { return String((v && v.name) || '').replace(/\s*\(.*?\)\s*/g, ' ').trim() || 'voz do sistema'; }
+function notaDaVoz(v) {
+  const n = String(v.name || '');
+  let p = 0;
+  if (/premium|melhorad|enhanced|aprimorad|neural/i.test(n + ' ' + (v.voiceURI || ''))) p += 4;
+  if (/luciana|felipe|fernanda|francisca|thiago/i.test(n)) p += 2;
+  if (v.localService) p += 1;
+  if (VOZES_DE_EFEITO.test(n)) p -= 10;
+  return p;
+}
+/** As vozes em português do Brasil do aparelho, da melhor para a pior. */
+function vozesPt() {
+  const ss = sintese(); if (!ss || typeof ss.getVoices !== 'function') return [];
+  const vs = ss.getVoices() || [];
+  let br = vs.filter(function (v) { return /^pt[-_]BR/i.test(v.lang); });
+  if (!br.length) br = vs.filter(function (v) { return /^pt/i.test(v.lang); });
+  return br.slice().sort(function (a, b) { return notaDaVoz(b) - notaDaVoz(a); });
+}
 function vozPt() {
   if (vozEscolhida) return vozEscolhida;
-  const ss = sintese(); if (!ss || typeof ss.getVoices !== 'function') return null;
-  const vs = ss.getVoices() || [];
-  const br = vs.filter(function (v) { return /^pt[-_]BR/i.test(v.lang); });
-  vozEscolhida = br.filter(function (v) { return v.localService; })[0] || br[0] || vs.filter(function (v) { return /^pt/i.test(v.lang); })[0] || null;
+  const vs = vozesPt();
+  let pref = null; try { pref = localStorage.getItem(CHAVE_VOZ); } catch (e) { pref = null; }
+  vozEscolhida = (pref && vs.filter(function (v) { return v.voiceURI === pref || v.name === pref; })[0]) || vs[0] || null;
   return vozEscolhida;
 }
+/** Para o teste de voz: as vozes que dá para escolher, e qual está valendo. */
+CTX.vozesV3 = function () {
+  const atual = vozPt();
+  return vozesPt().filter(function (v) { return !VOZES_DE_EFEITO.test(v.name || ''); }).slice(0, 8).map(function (v) {
+    const id = v.voiceURI || v.name;
+    return { id: id, n: nomeDaVoz(v), melhor: notaDaVoz(v) >= 4, on: !!atual && (atual.voiceURI || atual.name) === id };
+  });
+};
+CTX.escolheVoz = function (id) {
+  try { localStorage.setItem(CHAVE_VOZ, id); } catch (e) { /* ok */ }
+  vozEscolhida = null;
+  CTX.testaVoz();
+};
 /** Dentro do toque: uma fala muda libera a síntese; o som e a sessão de áudio também. */
 function liberaVoz() {
   preparaAudio();
@@ -17944,7 +17981,7 @@ function vozOk() {
   if (c && c.semVoz) { c.semVoz = null; render(); }
 }
 /** Quanto uma frase leva para ser dita em português, com folga: uns 13 caracteres por segundo. */
-function duracaoDaFala(texto) { return 1500 + String(texto || '').length * 75; }
+function duracaoDaFala(texto) { return 1500 + String(texto || '').length * 82; }
 
 /**
  * O giro em palavras. Na ordem do protocolo ele é sempre um quarto de volta

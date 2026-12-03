@@ -424,3 +424,22 @@ test('modo leve desligado por você não religa sozinho, nem por memória nem po
   assert.deepStrictEqual(a.vJ('ctx.modoLeveV3'), { ligado: true, nunca: false });
   a.fechar();
 });
+
+test('a voz: as de efeito do iPhone ficam de fora, a melhorada vem primeiro, e a escolhida vale', async () => {
+  const a = await novaSessao(function (a) {
+    vozFalsa(a, false);
+    a.E(`speechSynthesis.getVoices = function () { return [
+      { name: 'Eddy (Português (Brasil))', lang: 'pt-BR', localService: true, voiceURI: 'eddy' },
+      { name: 'Luciana', lang: 'pt-BR', localService: true, voiceURI: 'luciana' },
+      { name: 'Luciana (Melhorada)', lang: 'pt-BR', localService: true, voiceURI: 'luciana-m' },
+      { name: 'Felipe', lang: 'pt-BR', localService: true, voiceURI: 'felipe' },
+      { name: 'Samantha', lang: 'en-US', localService: true, voiceURI: 'sam' } ]; };`);
+  });
+  const vs = a.vJ('ctx.vozesV3');
+  assert.deepStrictEqual(vs.map(v => v.id), ['luciana-m', 'luciana', 'felipe'], 'sem a de efeito nem a inglesa');
+  assert.ok(vs[0].on && vs[0].melhor);
+  a.v('ctx.escolheVoz', 'felipe');
+  assert.strictEqual(a.vJ('ctx.vozesV3').filter(v => v.on)[0].id, 'felipe');
+  assert.ok(a.J('window.__falas').length > 0, 'escolher já fala para ouvir');
+  a.fechar();
+});
