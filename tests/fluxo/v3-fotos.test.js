@@ -328,7 +328,7 @@ test('sem memória numa foto: não diz "saiu preta", tenta de novo, guarda e lig
   assert.strictEqual(f.cap.mem, 1, 'e anotou que faltou memória');
   assert.ok(!a.texto('body').includes('saiu preta'), 'não culpou a câmera');
   assert.strictEqual(a.vJ('ctx.cameraViva').leve, true, 'o resto da sessão segue leve');
-  assert.ok(a.E("localStorage.getItem('lastro-camera-leve')"), 'e a próxima sessão começa leve');
+  assert.ok(a.E("localStorage.getItem('lastro-camera-leve-2')"), 'e a próxima sessão começa leve');
   a.fechar();
 });
 
@@ -362,19 +362,19 @@ test('uma coisa de cada vez: enquanto guarda, a tela não é repintada e diz "Gu
 
 test('a câmera que caiu: na volta, o app diz em que foto foi, anota na sessão e a próxima começa leve', async () => {
   const a = await novaSessao(x => x.E(`S.protocolo.sessoes = [{ d: hojeISO(), t: 1, m: 1, fotos: { 'frente-relaxado': { v: 1, ext: 'webp' } } }];`));
-  a.E(`localStorage.removeItem('lastro-camera-leve');
+  a.E(`localStorage.removeItem('lastro-camera-leve-2');
     localStorage.setItem('lastro-camera-viva', JSON.stringify({ d: hojeISO(), pose: 'frente-duplo-biceps', feitas: 2, em: Date.now() - 60000, fundo: false }));`);
   await a.E('conferirQuedaDaCamera()');
   await a.esperar();
   const ses = a.S().protocolo.sessoes[0];
   assert.deepStrictEqual(ses.quedas.map(q => [q.pose, q.feitas]), [['frente-duplo-biceps', 2]]);
-  assert.ok(a.E("localStorage.getItem('lastro-camera-leve')"));
+  assert.ok(a.E("localStorage.getItem('lastro-camera-leve-2')"));
   assert.strictEqual(a.E("localStorage.getItem('lastro-camera-viva')"), null, 'a marca sai');
   // ir para o fundo não é queda
-  a.E(`localStorage.removeItem('lastro-camera-leve'); localStorage.setItem('lastro-camera-viva', JSON.stringify({ d: hojeISO(), pose: 'x', feitas: 1, em: Date.now(), fundo: true }));`);
+  a.E(`localStorage.removeItem('lastro-camera-leve-2'); localStorage.setItem('lastro-camera-viva', JSON.stringify({ d: hojeISO(), pose: 'x', feitas: 1, em: Date.now(), fundo: true }));`);
   await a.E('conferirQuedaDaCamera()');
   assert.strictEqual(a.S().protocolo.sessoes[0].quedas.length, 1);
-  assert.strictEqual(a.E("localStorage.getItem('lastro-camera-leve')"), null);
+  assert.strictEqual(a.E("localStorage.getItem('lastro-camera-leve-2')"), null);
   a.fechar();
 });
 

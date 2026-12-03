@@ -151,3 +151,19 @@ test('a pose que não bate: de costas na pose de frente, a voz e a tela avisam, 
   assert.strictEqual(a.vJ('ctx.cameraViva').suspeita, null, 'estava certa: segue');
   a.fechar();
 });
+
+test('no modo leve a detecção continua (mais devagar): altura e distância acendem sozinhas', async () => {
+  const a = await camera({ antes: x => x.E("localStorage.setItem('lastro-camera-leve-2', '{\"porque\":\"memoria\"}')") });
+  await a.esperar(500);
+  const x = v3(a);
+  assert.strictEqual(a.vJ('ctx.cameraViva').leve, true);
+  assert.strictEqual(x.deteccao, 'ativa', 'leve não desliga a detecção');
+  assert.deepStrictEqual([x.luzes.altura, x.luzes.distancia], [true, true]);
+  a.fechar();
+});
+
+test('o lembrete de modo leve de antes da correção não vale mais', async () => {
+  const a = await camera({ antes: x => x.E("localStorage.setItem('lastro-camera-leve', '{\"porque\":\"caiu\"}')") });
+  assert.strictEqual(a.vJ('ctx.cameraViva').leve, false);
+  a.fechar();
+});

@@ -17452,10 +17452,12 @@ CTX.pintaTelaDaCamera = function (tela, video) {
 // `QPS_MINIMO`, ou se o motor não carregar, a detecção sai e as luzes de altura
 // e distância voltam a ser conferidas a olho (docs/redesign-3/02-captura.md).
 const RITMO_DA_DETECCAO = 66, QPS_MINIMO = 8, AQUECIMENTO = 2500;
+/** No modo leve: 6 leituras por segundo bastam para altura e distância, e 3 é o mínimo. */
+const RITMO_LEVE = 160, QPS_MINIMO_LEVE = 3;
 let detector = null, pedidoDoDetector = false;
 function detectaNoQuadro(tela) {
   const c = view.camera;
-  if (!c || !c.v3 || !c.pronta || c.detParou || c.leve) return;
+  if (!c || !c.v3 || !c.pronta || c.detParou) return;
   if (!detector) {
     if (!pedidoDoDetector) {
       pedidoDoDetector = true;
@@ -17469,14 +17471,17 @@ function detectaNoQuadro(tela) {
   }
   const agora = agoraMs();
   const d = c.det || (c.det = { desde: agora, vezes: [], leitura: null, rastros: [], ativa: true, qps: 0 });
-  if (d.vezes.length && agora - d.vezes[d.vezes.length - 1] < RITMO_DA_DETECCAO) return;
+  // no modo leve a detecção CONTINUA, só mais devagar (02/12/2026: desligada,
+  // as luzes de altura e distância não acendiam e a sessão saiu toda "fora do
+  // padrão")
+  if (d.vezes.length && agora - d.vezes[d.vezes.length - 1] < (c.leve ? RITMO_LEVE : RITMO_DA_DETECCAO)) return;
   let pts = null;
   try { pts = detector.detecta(tela, agora); }
   catch (e) { c.detParou = 'falhou'; c.det.ativa = false; render(); return; }
   d.pts = pts;                          // os pontos do último quadro: a orientação do disparo
   d.vezes = d.vezes.filter(function (t) { return agora - t < 2000; }).concat([agora]);
   d.qps = d.vezes.length / 2;
-  if (agora - d.desde > AQUECIMENTO && d.qps < QPS_MINIMO) { c.detParou = 'lenta'; d.ativa = false; render(); return; }
+  if (agora - d.desde > AQUECIMENTO && d.qps < (c.leve ? QPS_MINIMO_LEVE : QPS_MINIMO)) { c.detParou = 'lenta'; d.ativa = false; render(); return; }
   const antes = d.leitura;
   d.leitura = leCorpo(pts, antes);
   const r = rastroDe(pts, agora);
@@ -18106,14 +18111,16 @@ async function capturaAgora() {
 const LIMITE_DA_FOTO_MS = 5000;
 /** Abaixo disto (o lado menor da foto guardada) a foto não serve para comparar. */
 const LADO_MINIMO_DA_FOTO = 1000;
-const CHAVE_CAMERA_LEVE = 'lastro-camera-leve';
+// '-2' (02/12/2026): o lembrete de antes vinha da queda causada pelo quadro de
+// 144×192 e desligava a detecção; com as correções, ele não vale mais.
+const CHAVE_CAMERA_LEVE = 'lastro-camera-leve-2';
 function cameraLeveLembrada() { try { return !!localStorage.getItem(CHAVE_CAMERA_LEVE); } catch (e) { return false; } }
 function ligaModoLeve(c, porque) {
   if (!c || c.leve) return;
   c.leve = porque || 'lenta';
   c.pintadaEm = 0;
   try { localStorage.setItem(CHAVE_CAMERA_LEVE, JSON.stringify({ porque: c.leve, em: Date.now() })); } catch (e) { /* ok */ }
-  toast('O celular está no limite: liguei o modo leve. A detecção do corpo desliga; confira altura e distância a olho. A foto segue na qualidade cheia.');
+  toast('O celular está no limite: liguei o modo leve. A tela e a detecção do corpo ficam mais devagar; a foto segue na qualidade cheia.');
   render();
 }
 /** Quem quiser de volta a câmera completa (o aparelho trocado, por exemplo). */
