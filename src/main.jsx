@@ -757,6 +757,7 @@ async function load() {
   // que vive fora da árvore do Preact e precisa dela já montada.
   await retomaDescanso();
   await lembraQuemTira();
+  conferirQuedaDaCamera();
   // Antes da primeira leitura de foto, e depois do render: a tela já está de pé
   // e não pode procurar os bytes no cache com o nome antigo.
   await FOTO.migraCache();
@@ -1522,6 +1523,10 @@ function sujou() {
   sync.sujo = true;
   gravaSync();
   clearTimeout(syncT);
+  // Com a câmera aberta, a sincronia espera (02/12/2026): ler, fundir e
+  // reescrever o estado inteiro a cada foto disputava o aparelho com a câmera.
+  // O estado já está gravado aqui; ao fechar a câmera, ele sobe.
+  if (view.camera) return;
   // 4 s: tempo de terminar de digitar uma série sem mandar a cada tecla
   syncT = setTimeout(function () { sincroniza(); }, 4000);
 }
@@ -8407,6 +8412,8 @@ window.addEventListener('pagehide', descarregaAoSair);
 
 // Voltar do bloqueio de tela: o iOS solta o wake lock e congela os intervalos.
 document.addEventListener('visibilitychange', function () {
+  // a câmera no fundo pode ser fechada pelo iOS sem que seja queda
+  if (view.camera) marcaCameraViva({ fundo: !!document.hidden });
   if (document.hidden) { descarregaAoSair(); return; }
   if (timerFim) {
     if (!timer && Date.now() < timerFim) timer = setInterval(pintaTimer, 250);
@@ -13289,6 +13296,11 @@ function registroDaCaptura(r) {
     if (fora.length) cap.fora = fora;
   }
   if (r.det && typeof r.det.ativa === 'boolean') cap.det = { ativa: r.det.ativa, qps: Math.round(Number(r.det.qps) || 0) };
+  // o custo da foto no aparelho (02/12/2026): quanto levou, se faltou memória
+  // e se a câmera estava no modo leve
+  if (typeof r.ms === 'number') cap.ms = Math.round(r.ms);
+  if (r.mem) cap.mem = 1;
+  if (r.leve) cap.leve = 1;
   return cap;
 }
 const FOTO_DEITADA = 'A foto saiu cortada pelo navegador e não foi guardada. Tire de novo.';
@@ -17421,6 +17433,12 @@ function fantasmaDaPose(pose, d, quem) {
 CTX.streamDaCamera = function () { return streamCamera; };
 /** Pinta a tela da câmera com o mesmo quadro que vira a foto (ver `desenhaQuadro`). */
 CTX.pintaTelaDaCamera = function (tela, video) {
+  const c = view.camera;
+  // UMA COISA DE CADA VEZ (pedido do dono, 02/12/2026): enquanto a foto é
+  // processada e guardada, a tela fica no último quadro e a detecção para.
+  if (c && c.guardando) return false;
+  // no modo leve, a tela anda a 15 quadros por segundo
+  if (c && c.leve) { const t = agoraMs(); if (t - (c.pintadaEm || 0) < 66) return false; c.pintadaEm = t; }
   const r = CAM.pintaTela(tela, video);
   detectaNoQuadro(tela);
   return r;
@@ -17435,7 +17453,7 @@ const RITMO_DA_DETECCAO = 66, QPS_MINIMO = 8, AQUECIMENTO = 2500;
 let detector = null, pedidoDoDetector = false;
 function detectaNoQuadro(tela) {
   const c = view.camera;
-  if (!c || !c.v3 || !c.pronta || c.detParou) return;
+  if (!c || !c.v3 || !c.pronta || c.detParou || c.leve) return;
   if (!detector) {
     if (!pedidoDoDetector) {
       pedidoDoDetector = true;
@@ -17513,6 +17531,7 @@ function esperaParadoEDispara(c, contagemFixa) {
 
 /** Desliga a câmera e cancela a contagem. Toda saída passa por aqui. */
 function encerraCamera() {
+  tiraMarcaDaCamera();
   modoDeAudioDaSessao(false);
   if (!S.sessao) soltarTela();          // o treino aberto continua segurando a tela
   try { const ss = sintese(); if (ss) ss.cancel(); } catch (e) {}
@@ -17596,7 +17615,9 @@ CTX.abreCamera = async function () {
     // As três luzes do disparo (visual novo; docs/redesign-3/02-captura.md):
     // o que quem fotografa conferiu a olho, e se escolheu tirar mesmo assim.
     // No visual antigo nada disso trava nem é gravado.
-    v3: true, conferi: {}, forcado: false
+    v3: true, conferi: {}, forcado: false,
+    // o modo leve que a sessão anterior precisou começa ligado (ver `ligaModoLeve`)
+    leve: cameraLeveLembrada() ? 'lembrado' : false
   };
   movimento = NIVEL.criaMovimento();
   entraNoDestino('camera'); render();
@@ -17613,6 +17634,7 @@ CTX.abreCamera = async function () {
   if (view.camera !== aberta) return;
   aberta.pronta = true;
   aberta.lente = CAM.lenteDe(r.stream);
+  marcaCameraViva({ fundo: false });
   podeNivel.then(function (ok) {
     if (ok && view.camera === aberta) {
       paraNivel();
@@ -17644,6 +17666,41 @@ CTX.repeteFala = function () {
   else falaPose(v.pose);
 };
 
+// ---------- A CÂMERA QUE CAIU (02/12/2026) ----------
+// Com a câmera aberta, o aparelho guarda uma marca: em que sessão, em que pose
+// e com quantas fotos. Fechar a câmera tira a marca. Se o app abre de novo e a
+// marca está lá, a página caiu com a câmera aberta (o iOS a derrubou): o app
+// diz em que foto foi, anota na sessão (`SessaoFoto.quedas`) e a próxima
+// sessão começa no modo leve. Ir para segundo plano não conta como queda.
+const CHAVE_CAMERA_VIVA = 'lastro-camera-viva';
+function marcaCameraViva(extra) {
+  const v = view.protocolo; if (!v || !view.camera) return;
+  const ses = sessaoDe(S.protocolo.sessoes, v.d);
+  try {
+    const antes = JSON.parse(localStorage.getItem(CHAVE_CAMERA_VIVA) || 'null') || {};
+    localStorage.setItem(CHAVE_CAMERA_VIVA, JSON.stringify(Object.assign(antes, { d: v.d, pose: v.pose, feitas: ses ? Object.keys(ses.fotos).length : 0, em: Date.now() }, extra || {})));
+  } catch (e) { /* ok */ }
+}
+function tiraMarcaDaCamera() { try { localStorage.removeItem(CHAVE_CAMERA_VIVA); } catch (e) { /* ok */ } }
+async function conferirQuedaDaCamera() {
+  let m = null;
+  try { m = JSON.parse(localStorage.getItem(CHAVE_CAMERA_VIVA) || 'null'); } catch (e) { m = null; }
+  tiraMarcaDaCamera();
+  if (!m || m.fundo || !m.d || Date.now() - (m.em || 0) > 3 * 3600000) return;
+  try { localStorage.setItem(CHAVE_CAMERA_LEVE, JSON.stringify({ porque: 'caiu', em: Date.now() })); } catch (e) { /* ok */ }
+  const ses = sessaoDe(S.protocolo.sessoes, m.d);
+  const p = poseDe(m.pose);
+  if (ses) {
+    ses.quedas = (ses.quedas || []).concat([{ em: m.em, pose: m.pose, feitas: m.feitas || 0 }]).slice(-10);
+    ses.m = Date.now();
+    await save();
+  }
+  avisoComAcao('A câmera fechou sozinha' + (p ? ' em ' + p.n : '') + ', com ' + (m.feitas || 0) + ' foto' + (m.feitas === 1 ? '' : 's') +
+    ' guardada' + (m.feitas === 1 ? '' : 's') + '. Elas ficaram; a câmera volta no modo leve.', 'Continuar', function () {
+    if (!view.protocolo) CTX.abreProtocolo();
+  });
+}
+
 /** O stream morreu (o iOS o encerra em segundo plano): abre outro, sem perder a sessão. */
 async function reabreCameraSeParou() {
   const c = view.camera;
@@ -17669,7 +17726,8 @@ CTX.fechaCamera = function () {
   encerraCamera();
   view.camera = null;
   render(); saiDoDestino('camera');
-  reconciliaCorpo();                     // o que a sessão tirou sobe agora
+  // o que a sessão tirou sobe agora: o estado e, por ele, as fotos
+  if (sync.sujo) sincroniza(); else reconciliaCorpo();
 };
 
 CTX.setGradeDaCamera = function (on) { view.camera.grade = !!on; render(); };
@@ -17969,7 +18027,10 @@ async function capturaAgora() {
   try {
     // O quadro sai SEMPRE em pé (ver `quadroDoVideo` em infra/fotos.ts): era
     // aqui que três de quatro fotos saíam deitadas e cortadas, em 03/11.
-    const reduzida = await pixelsDaCamera(el, dados);
+    const reduzida = await pixelsDaCamera(el, dados, c);
+    // O APARELHO NO LIMITE (02/12/2026): faltou memória, ou a foto levou mais
+    // que o razoável. O resto da sessão segue no modo leve (`ligaModoLeve`).
+    if (reduzida.mem || reduzida.ms > LIMITE_DA_FOTO_MS) ligaModoLeve(c, reduzida.mem ? 'memoria' : 'lenta');
     // O QUADRO PRETO (a D, estado 6; F78): a foto não é guardada, a pose volta
     // para o fim da fila, e a voz diz — ele está a três metros e não vê a tela.
     if (quaseTodoPreto(reduzida.brilho)) {
@@ -18010,10 +18071,44 @@ async function capturaAgora() {
     c.contagem = null;
     c.seguido = false;
     c.guardando = false;
-    toast('Não deu para guardar a foto.');
+    if (e && (e.name === 'SemMemoria' || e.message === 'sem-memoria')) {
+      // nem a nova tentativa coube: o aparelho está sem memória, não é a câmera
+      ligaModoLeve(c, 'memoria');
+      falaTexto('O celular ficou sem memória para esta foto. Vamos de novo.');
+      toast('O celular ficou sem memória para esta foto. O modo leve foi ligado; tire de novo.');
+    } else {
+      toast('Não deu para guardar a foto.');
+    }
     render();
   }
 }
+
+/**
+ * O MODO LEVE (02/12/2026): quando o aparelho mostra que está no limite —
+ * faltou memória numa foto, ou uma foto levou mais de `LIMITE_DA_FOTO_MS` —, o
+ * resto da sessão segue mais leve: a detecção do corpo desliga (as luzes de
+ * altura e distância voltam a ser conferidas a olho), a tela anda a 15
+ * quadros por segundo e a foto sai do quadro do vídeo, sem abrir a de 12 MP.
+ * Não tira função nenhuma de quem não precisa: só liga quando o aparelho pede,
+ * e fica lembrado no aparelho para a próxima sessão começar leve.
+ */
+const LIMITE_DA_FOTO_MS = 5000;
+const CHAVE_CAMERA_LEVE = 'lastro-camera-leve';
+function cameraLeveLembrada() { try { return !!localStorage.getItem(CHAVE_CAMERA_LEVE); } catch (e) { return false; } }
+function ligaModoLeve(c, porque) {
+  if (!c || c.leve) return;
+  c.leve = porque || 'lenta';
+  c.pintadaEm = 0;
+  try { localStorage.setItem(CHAVE_CAMERA_LEVE, JSON.stringify({ porque: c.leve, em: Date.now() })); } catch (e) { /* ok */ }
+  toast('O celular está no limite: liguei o modo leve. A detecção do corpo desliga; confira altura e distância a olho.');
+  render();
+}
+/** Quem quiser de volta a câmera completa (o aparelho trocado, por exemplo). */
+CTX.desligaModoLeve = function () {
+  const c = view.camera;
+  try { localStorage.removeItem(CHAVE_CAMERA_LEVE); } catch (e) { /* ok */ }
+  if (c) { c.leve = false; render(); }
+};
 
 /**
  * OS PIXELS DA FOTO (F27): a foto de verdade, pelo `takePhoto` da câmera
@@ -18028,21 +18123,47 @@ async function capturaAgora() {
  * foto ficariam acumulando no aparelho, sem destino. A cópia da tela, reduzida
  * da foto de verdade, é melhor que a do quadro do mesmo jeito.
  */
-async function pixelsDaCamera(el, dados) {
+async function pixelsDaCamera(el, dados, c) {
   const t0 = Date.now();
+  const leve = !!(c && c.leve);
+  let falhaDeMemoria = false;
+  const semMemoria = function (e) { return !!e && (e.name === 'SemMemoria' || e.message === 'sem-memoria'); };
+  const respira = function () { return new Promise(function (ok) { setTimeout(ok, 400); }); };
   // a reserva é o quadro DESTE instante, congelado sem codificar: só vira
   // arquivo se a foto de verdade falhar (antes as duas eram processadas juntas)
-  const quadro = CORPO.congela(el);
-  const foto = await CAM.tiraFoto(streamCamera);
+  let quadro = null;
+  try { quadro = CORPO.congela(el); }
+  catch (e) { if (!semMemoria(e)) throw e; falhaDeMemoria = true; }
+  // no modo leve, a foto de 12 MP nem é pedida: o quadro em pé já cobre a
+  // cópia da tela, e abrir 48 MB na memória é o que derrubava o aparelho
+  const foto = leve ? null : await CAM.tiraFoto(streamCamera);
   let r = null, original = null;
   if (foto) {
     try {
       const daFoto = await CORPO.reduz(foto);
       if (!deitada(daFoto) && daFoto.a && Math.abs(daFoto.l / daFoto.a - 0.75) < 0.02) { r = daFoto; original = foto; }
-    } catch (e) {}
+    } catch (e) { if (semMemoria(e)) falhaDeMemoria = true; }
   }
-  if (!r) r = await CORPO.reduzDoQuadro(quadro);
+  if (r) { if (quadro) quadro.solta(); }
+  else {
+    try {
+      if (!quadro) throw Object.assign(new Error('sem-memoria'), { name: 'SemMemoria' });
+      r = await CORPO.reduzDoQuadro(quadro);
+    } catch (e) {
+      if (!semMemoria(e)) throw e;
+      // SEM MEMÓRIA: não é foto preta. Respira (o Safari devolve a memória
+      // solta) e tenta uma vez, com o quadro de agora.
+      falhaDeMemoria = true;
+      await respira();
+      r = await CORPO.reduzDoVideo(el);
+    }
+  }
   const out = Object.assign(r, { via: 'app', origem: original ? 'foto' : 'quadro' }, dados);
+  // quanto levou, e se faltou memória: é por aqui que se confere, nos dados,
+  // se o aparelho aguenta a sessão (`Captura.ms`, `Captura.mem`)
+  out.ms = Date.now() - t0;
+  if (falhaDeMemoria) out.mem = 1;
+  if (leve) out.leve = 1;
   if (original) {
     // a foto leva uma fração de segundo depois do toque, e o empurrão do dedo
     // pode entrar nela: o tremor é o maior do toque até ela voltar
@@ -18071,6 +18192,7 @@ async function guardaESegue(c, v, reduzida, jaClicou) {
   const r = await guardaFotoDaPose(v.d, era, reduzida);
   c.contagem = null;
   c.guardando = false;
+  marcaCameraViva();
   // não coube: a sessão para aqui, e a tela diz (estado 9)
   if (r && r.parou) { c.seguido = false; sequencia++; aviso(); render(); return; }
   const prox = r;
@@ -18423,6 +18545,7 @@ CTX.cameraViva = function () {
     erroComum: lista[i].erro,
     torta: c.torta ? { txt: c.torta.txt } : null,
     suspeita: c.suspeita ? { vista: c.suspeita.vista, n: c.suspeita.n } : null,
+    leve: !!c.leve,
     // a voz não saiu: a frase vai na tela, com o que conferir no iPhone
     semVoz: c.semVoz ? c.semVoz.txt : null,
     miniatura: c.miniatura ? {

@@ -15,7 +15,8 @@
 // volta. É a mesma relação que o app já tem com a nuvem em todo o resto —
 // exceto que aqui a poda é deliberada, e não um acidente do sistema.
 
-import { reduzPara, congelaQuadro, CABECALHO_DA_VERSAO, type Origem, type Reduzida } from './fotos';
+import { reduzPara, congelaQuadro, soltaCanvas, SemMemoria, CABECALHO_DA_VERSAO, type Origem, type Reduzida } from './fotos';
+export { soltaCanvas, SemMemoria };
 import type { FotoRef, PoseId } from '../dominio/tipos';
 
 /** Cache próprio: dado do usuário, não asset do build — não leva versão no nome. */
@@ -60,18 +61,19 @@ function temCache(): boolean {
 
 /** Reduz o que veio da câmera do sistema, no teto do corpo. */
 export function reduz(arquivo: Blob): Promise<Reduzida> {
-  return reduzPara(arquivo, LADO_MAIOR);
+  // foto do corpo é sempre opaca: desenho transparente é canvas sem memória
+  return reduzPara(arquivo, LADO_MAIOR, { opaca: true });
 }
 
 /** O quadro em pé congelado agora; vira arquivo só se precisar (`reduzDoQuadro`). */
 export function congela(v: HTMLVideoElement): Origem { return congelaQuadro(v); }
 export function reduzDoQuadro(o: Origem): Promise<Reduzida> {
-  return reduzPara(o.img as ImageBitmapSource, LADO_MAIOR, { origem: o });
+  return reduzPara(o.img as ImageBitmapSource, LADO_MAIOR, { origem: o, opaca: true });
 }
 
 /** O mesmo, a partir do quadro vivo da câmera interna. */
 export function reduzDoVideo(v: CanvasImageSource): Promise<Reduzida> {
-  return reduzPara(v as ImageBitmapSource, LADO_MAIOR, { emPe: true });
+  return reduzPara(v as ImageBitmapSource, LADO_MAIOR, { emPe: true, opaca: true });
 }
 
 /** O endereço da foto, se ela já foi lida para a memória. Síncrono de propósito. */

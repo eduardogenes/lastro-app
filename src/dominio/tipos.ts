@@ -539,6 +539,12 @@ export interface SessaoFoto {
    * trava na 1× (`docs/fotos/01-captura.md`).
    */
   muda?: Array<'luz' | 'roupa' | 'lugar'>;
+  /**
+   * As vezes em que a câmera CAIU no meio desta sessão (a página derrubada
+   * pelo iOS, 02/12/2026): quando, em que pose e com quantas fotos feitas. É
+   * diagnóstico, para saber nos dados se o aparelho aguenta a sessão.
+   */
+  quedas?: Array<{ em: number; pose: PoseId; feitas: number }>;
   /** quando foi alterada pela última vez; a fusão a usa para decidir */
   m?: number;
 }

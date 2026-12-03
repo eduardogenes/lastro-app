@@ -77,9 +77,17 @@ export function cacheFalso(a) {
             fillRect: function () {},
             // o brilho que a foto "tem": 128 por padrão; um teste põe 3 para
             // simular o quadro preto da câmera
+            // A foto é OPACA (alfa 255), mesmo a preta; __vazio simula o
+            // canvas que o Safari sem memória deixa transparente (alfa 0).
+            // __vazio numérico: quantas leituras saem vazias antes de voltar.
             getImageData: function (x, y, l, a) {
               const v = globalThis.__brilho == null ? 128 : globalThis.__brilho;
-              return { data: new Uint8ClampedArray(Math.max(4, Math.min(l * a, 4096)) * 4).fill(v) };
+              let alfa = 255;
+              if (globalThis.__vazio === true) alfa = 0;
+              else if (typeof globalThis.__vazio === 'number' && globalThis.__vazio > 0) { globalThis.__vazio--; alfa = 0; }
+              const d = new Uint8ClampedArray(Math.max(4, Math.min(l * a, 4096)) * 4);
+              for (let i = 0; i < d.length; i += 4) { d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = alfa; }
+              return { data: d };
             },
             set fillStyle(v) {},
             set imageSmoothingEnabled(v) { globalThis.__suave = v; },

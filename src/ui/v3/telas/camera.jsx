@@ -107,7 +107,8 @@ export function CameraV3({ ctx }) {
 
   // o aviso de cima: um só, o mais importante
   let aviso = null;
-  if (d.semVoz) aviso = { icone: ic.som, t: d.semVoz, s: 'A voz não saiu. Confira o volume do iPhone e toque no alto-falante para repetir.' };
+  if (d.guardando) aviso = { icone: ic.camera, t: 'Guardando a foto…', s: 'a próxima vem quando esta terminar' };
+  else if (d.semVoz) aviso = { icone: ic.som, t: d.semVoz, s: 'A voz não saiu. Confira o volume do iPhone e toque no alto-falante para repetir.' };
   else if (d.preta) aviso = { icone: ic.x, t: 'A ' + d.preta.toLowerCase() + ' saiu preta.', s: 'Ela volta no fim.' };
   else if (d.torta) aviso = null;
   else if (x.completa && !correndo) aviso = { ok: true, icone: ic.ok, t: 'As ' + d.total + ' estão guardadas.', s: d.miniatura ? 'dá para refazer a última no canto' : null };
@@ -250,6 +251,13 @@ export function CameraV3({ ctx }) {
               x.apagadas.map(k => NOME[k]).join(', ') + '). Na comparação ela aparece com esse aviso.',
             nao: 'Voltar e acertar', sim: 'Tirar fora do padrão', aoSim: ctx.tiraMesmoAssim
           })}>Tirar mesmo assim</Saida>
+        )}
+        {d.leve && !correndo && (
+          <Saida data-a="cam-leve" onClick={() => ctx.abreFolha({
+            k: 'aviso', seguro: true, titulo: 'Modo leve',
+            texto: 'O celular ficou no limite numa sessão, e a câmera passou a trabalhar mais leve: sem a detecção do corpo (altura e distância conferidas a olho), a tela mais devagar e a foto tirada do quadro do vídeo, sem o original de 12 MP. Volte à câmera completa se trocou de celular ou se a última sessão correu bem.',
+            nao: 'Manter leve', sim: 'Usar a câmera completa', aoSim: ctx.desligaModoLeve
+          })}>Modo leve ligado</Saida>
         )}
       </div>
 

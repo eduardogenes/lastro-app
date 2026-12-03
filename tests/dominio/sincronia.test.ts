@@ -1096,3 +1096,14 @@ test('duas sessões no mesmo instante (só turno, dois aparelhos) ficam em ordem
     assert.deepStrictEqual(r.done.map(s => s.day), ['B', 'C'], 'mesmo t: desempata pelo sid');
   }
 });
+
+test('as quedas da câmera numa sessão sobrevivem à fusão e se somam dos dois lados', () => {
+  const celular = estado({ mtime: T0, protocolo: { poses: null, sessoes: [
+    sfoto('2026-12-02', { 'frente-relaxado': T0 }, { quedas: [{ em: T0 + 5, pose: 'perfil-direito', feitas: 3 }] })
+  ] } });
+  const notebook = estado({ mtime: T0 - DIA, protocolo: { poses: null, sessoes: [
+    sfoto('2026-12-02', { 'frente-relaxado': T0 }, { quedas: [{ em: T0 + 1, pose: 'frente-duplo-biceps', feitas: 2 }, { em: T0 + 5, pose: 'perfil-direito', feitas: 3 }] })
+  ] } });
+  const { estado: r } = funde(notebook, celular, T0);
+  assert.deepStrictEqual(r.protocolo.sessoes[0].quedas!.map(q => q.em), [T0 + 1, T0 + 5], 'as duas, sem repetir');
+});

@@ -397,6 +397,14 @@ function uneSessoesDeFoto(
         }
       }
       const alvo = por[s.d];
+      // as quedas da câmera se somam dos dois lados (cada uma pelo instante)
+      if (Array.isArray(s.quedas) && s.quedas.length) {
+        const vistas: Record<number, 1> = {};
+        alvo.quedas = (alvo.quedas || []).concat(s.quedas).filter(function (q) {
+          if (!q || typeof q.em !== 'number' || vistas[q.em]) return false;
+          vistas[q.em] = 1; return true;
+        }).sort(function (a, b) { return a.em - b.em; }).slice(-10);
+      }
       Object.keys(s.fotos || {}).forEach(function (pose) {
         const ref = s.fotos[pose];
         if (!ref || typeof ref.v !== 'number') return;

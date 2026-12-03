@@ -178,6 +178,24 @@ function temCache(): boolean {
  * vizinhos, e o resultado é nítido. `imageSmoothingQuality` alto é o que pede
  * ao navegador a interpolação boa em vez da barata.
  */
+/**
+ * DEVOLVE A MEMÓRIA DE UM CANVAS NA HORA (02/12/2026). O iPhone tem um teto
+ * para a memória de todos os canvas da página, e o Safari só a devolve quando
+ * quer. Sem isto, as imagens de trabalho de cada foto se acumulavam: na
+ * segunda ou terceira foto da sessão o teto estourava, o desenho saía vazio
+ * ("a foto saiu preta", sem ter saído) e logo o iOS derrubava a página.
+ * Zerar o tamanho é o jeito que o WebKit tem de soltar na hora.
+ */
+export function soltaCanvas(c: HTMLCanvasElement | null | undefined): void {
+  if (!c) return;
+  try { c.width = 0; c.height = 0; } catch (e) { /* ok */ }
+}
+
+/** O desenho saiu VAZIO (o canvas sem memória não desenha e não avisa): a foto não é preta, é falta de memória. */
+export class SemMemoria extends Error {
+  constructor() { super('sem-memoria'); this.name = 'SemMemoria'; }
+}
+
 function desenha(
   tela: HTMLCanvasElement, origem: CanvasImageSource, l0: number, a0: number,
   lFim: number, aFim: number, fundo?: string
@@ -188,6 +206,8 @@ function desenha(
   let l = l0;
   let a = a0;
   let atual: CanvasImageSource = origem;
+  // cada passo solta o anterior: no máximo DOIS canvas de trabalho vivos
+  let anterior: HTMLCanvasElement | null = null;
 
   while (l > lFim * 2) {
     l = Math.max(lFim, Math.round(l / 2));
@@ -195,20 +215,23 @@ function desenha(
     const meio = document.createElement('canvas');
     meio.width = l; meio.height = a;
     const c = meio.getContext('2d');
-    if (!c) break;
+    if (!c) { soltaCanvas(meio); throw new SemMemoria(); }
     c.imageSmoothingEnabled = true;
     c.imageSmoothingQuality = 'high';
     c.drawImage(atual, 0, 0, l, a);
+    soltaCanvas(anterior);
+    anterior = meio;
     atual = meio;
   }
 
   tela.width = lFim; tela.height = aFim;
   const ctx = tela.getContext('2d');
-  if (!ctx) throw new Error('sem canvas');
+  if (!ctx) { soltaCanvas(anterior); throw new SemMemoria(); }
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   if (fundo) { ctx.fillStyle = fundo; ctx.fillRect(0, 0, lFim, aFim); }
   ctx.drawImage(atual, 0, 0, lFim, aFim);
+  soltaCanvas(anterior);
   return ctx;
 }
 
@@ -227,15 +250,17 @@ function desenha(
  * captura sai antes do primeiro quadro do vídeo (F78) — a três metros, ele não
  * tem como ver. `null` quando o navegador não deixa ler os pixels.
  */
-function brilhoMedio(ctx: CanvasRenderingContext2D, l: number, a: number): number | null {
+function brilhoMedio(ctx: CanvasRenderingContext2D, l: number, a: number, opaca?: boolean): number | null {
   if (!ctx || typeof ctx.getImageData !== 'function' || !l || !a) return null;
-  try {
-    const d = ctx.getImageData(0, 0, l, a).data;
-    const passo = 4 * 97;
-    let soma = 0, n = 0;
-    for (let i = 0; i + 2 < d.length; i += passo) { soma += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; }
-    return n ? soma / n : null;
-  } catch (e) { return null; }
+  let d: Uint8ClampedArray;
+  try { d = ctx.getImageData(0, 0, l, a).data; } catch (e) { return null; }
+  const passo = 4 * 97;
+  let soma = 0, alfa = 0, n = 0;
+  for (let i = 0; i + 3 < d.length; i += passo) { soma += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; alfa += d[i + 3]; n++; }
+  // A foto de câmera é opaca. Toda transparente, o canvas NÃO DESENHOU: é a
+  // falta de memória do Safari, e não uma foto preta.
+  if (opaca && n && alfa / n < 8) throw new SemMemoria();
+  return n ? soma / n : null;
 }
 
 /** O que sai da redução: os bytes, o formato e o tamanho final, já orientado. */
@@ -286,7 +311,7 @@ function pelaImagem(arquivo: Blob): Promise<Origem | null> {
   return img.decode().then(function () {
     if (!img.naturalWidth || !img.naturalHeight) { URL.revokeObjectURL(url); return null; }
     const t = { l: img.naturalWidth, a: img.naturalHeight };
-    return { img: img, l: t.l, a: t.a, disse: t, solta: function () { URL.revokeObjectURL(url); } };
+    return { img: img, l: t.l, a: t.a, disse: t, solta: function () { URL.revokeObjectURL(url); try { img.src = ''; } catch (e) { /* ok */ } } };
   }, function () { URL.revokeObjectURL(url); return null; });
 }
 
@@ -307,9 +332,9 @@ function quadroDoVideo(v: HTMLVideoElement): Origem {
   const quadro = document.createElement('canvas');
   quadro.width = t.l; quadro.height = t.a;
   const c = quadro.getContext('2d');
-  if (!c) throw new Error('sem canvas');
+  if (!c) { soltaCanvas(quadro); throw new SemMemoria(); }
   desenhaQuadro(c, v, t.l, t.a);
-  return { img: quadro, l: t.l, a: t.a, disse: disse, solta: function () {} };
+  return { img: quadro, l: t.l, a: t.a, disse: disse, solta: function () { soltaCanvas(quadro); } };
 }
 
 /** Abre o que vai ser reduzido. `emPe` só vale para o vídeo da câmera do protocolo. */
@@ -320,9 +345,9 @@ async function abre(fonte: ImageBitmapSource, emPe: boolean): Promise<Origem> {
     const quadro = document.createElement('canvas');
     quadro.width = l; quadro.height = a;
     const c = quadro.getContext('2d');
-    if (!c) throw new Error('sem canvas');
+    if (!c) { soltaCanvas(quadro); throw new SemMemoria(); }
     c.drawImage(fonte, 0, 0, l, a);
-    return { img: quadro, l: l, a: a, disse: { l: l, a: a }, solta: function () {} };
+    return { img: quadro, l: l, a: a, disse: { l: l, a: a }, solta: function () { soltaCanvas(quadro); } };
   }
   if (typeof Blob !== 'undefined' && fonte instanceof Blob) {
     const pela = await pelaImagem(fonte);
@@ -348,7 +373,7 @@ export function congelaQuadro(v: HTMLVideoElement): Origem { return quadroDoVide
 /** WebP que o navegador não sabe fazer (o Safari): lembrado, para não codificar PNG à toa a cada foto. */
 let semWebp = false;
 
-export async function reduzPara(fonte: ImageBitmapSource, ladoMaior: number, opcoes?: { emPe?: boolean; origem?: Origem }): Promise<Reduzida> {
+export async function reduzPara(fonte: ImageBitmapSource, ladoMaior: number, opcoes?: { emPe?: boolean; origem?: Origem; opaca?: boolean }): Promise<Reduzida> {
   // `ImageBitmapSource` e não `Blob`: a câmera interna entrega um <video>, e
   // deixá-la passar direto evita uma codificação a mais só para virar arquivo.
   // O resto do caminho — passos de redução, WebP/JPEG, achatamento — é o mesmo.
@@ -360,8 +385,9 @@ export async function reduzPara(fonte: ImageBitmapSource, ladoMaior: number, opc
     const a = Math.round(o.a * escala);
 
     const tela = document.createElement('canvas');
+    try {
     const ctx = desenha(tela, o.img, o.l, o.a, l, a);
-    const brilho = brilhoMedio(ctx, l, a);
+    const brilho = brilhoMedio(ctx, l, a, !!(opcoes && opcoes.opaca));
 
     const webp = semWebp ? null : await new Promise<Blob | null>(function (ok) {
       tela.toBlob(function (b) {
@@ -384,6 +410,9 @@ export async function reduzPara(fonte: ImageBitmapSource, ladoMaior: number, opc
     });
     if (!jpeg) throw new Error('não deu para codificar a imagem');
     return { blob: jpeg, ext: 'jpeg', brilho: brilho, l: l, a: a, fonte: o.disse };
+    } finally {
+      soltaCanvas(tela);
+    }
   } finally {
     o.solta();
   }

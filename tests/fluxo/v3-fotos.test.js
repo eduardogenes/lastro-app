@@ -313,3 +313,67 @@ test('testar a voz antes: fala a primeira instrução e pergunta se ouviu; não 
   assert.ok(a.texto('body').includes('A voz está chegando'));
   a.fechar();
 });
+
+test('sem memória numa foto: não diz "saiu preta", tenta de novo, guarda e liga o modo leve', async () => {
+  const a = await novaSessao();
+  await abreCamera(a);
+  await confereTudo(a);
+  a.clicar('[data-a="cam-ajustado"]');
+  await a.esperar();
+  a.E('globalThis.__vazio = 1');                 // o primeiro desenho sai vazio (Safari sem memória)
+  a.clicar('[data-a="cam-disparo"]');
+  await a.esperar(700);
+  const f = fotoDeHoje(a);
+  assert.ok(f, 'a nova tentativa guardou a foto');
+  assert.strictEqual(f.cap.mem, 1, 'e anotou que faltou memória');
+  assert.ok(!a.texto('body').includes('saiu preta'), 'não culpou a câmera');
+  assert.strictEqual(a.vJ('ctx.cameraViva').leve, true, 'o resto da sessão segue leve');
+  assert.ok(a.E("localStorage.getItem('lastro-camera-leve')"), 'e a próxima sessão começa leve');
+  a.fechar();
+});
+
+test('sem memória mesmo depois de tentar: nada guardado, aviso de memória, e a pose continua a mesma', async () => {
+  const a = await novaSessao();
+  await abreCamera(a);
+  await confereTudo(a);
+  a.clicar('[data-a="cam-ajustado"]');
+  await a.esperar();
+  a.E('globalThis.__vazio = true');
+  a.clicar('[data-a="cam-disparo"]');
+  await a.esperar(700);
+  assert.ok(!fotoDeHoje(a));
+  assert.strictEqual(a.vista().protocolo.pose, 'frente-relaxado');
+  assert.ok(!a.texto('body').includes('saiu preta'));
+  assert.strictEqual(a.vJ('ctx.cameraViva').leve, true);
+  a.E('globalThis.__vazio = false');
+  a.fechar();
+});
+
+test('uma coisa de cada vez: enquanto guarda, a tela não é repintada e diz "Guardando a foto…"', async () => {
+  const a = await novaSessao();
+  await abreCamera(a);
+  a.E('view.camera.guardando = true; render();');
+  await a.esperar();
+  assert.strictEqual(a.E("CTX.pintaTelaDaCamera(document.createElement('canvas'), document.createElement('video'))"), false);
+  assert.ok(a.texto('.v3-cam-aviso').includes('Guardando a foto'));
+  a.E('view.camera.guardando = false; render();');
+  a.fechar();
+});
+
+test('a câmera que caiu: na volta, o app diz em que foto foi, anota na sessão e a próxima começa leve', async () => {
+  const a = await novaSessao(x => x.E(`S.protocolo.sessoes = [{ d: hojeISO(), t: 1, m: 1, fotos: { 'frente-relaxado': { v: 1, ext: 'webp' } } }];`));
+  a.E(`localStorage.removeItem('lastro-camera-leve');
+    localStorage.setItem('lastro-camera-viva', JSON.stringify({ d: hojeISO(), pose: 'frente-duplo-biceps', feitas: 2, em: Date.now() - 60000, fundo: false }));`);
+  await a.E('conferirQuedaDaCamera()');
+  await a.esperar();
+  const ses = a.S().protocolo.sessoes[0];
+  assert.deepStrictEqual(ses.quedas.map(q => [q.pose, q.feitas]), [['frente-duplo-biceps', 2]]);
+  assert.ok(a.E("localStorage.getItem('lastro-camera-leve')"));
+  assert.strictEqual(a.E("localStorage.getItem('lastro-camera-viva')"), null, 'a marca sai');
+  // ir para o fundo não é queda
+  a.E(`localStorage.removeItem('lastro-camera-leve'); localStorage.setItem('lastro-camera-viva', JSON.stringify({ d: hojeISO(), pose: 'x', feitas: 1, em: Date.now(), fundo: true }));`);
+  await a.E('conferirQuedaDaCamera()');
+  assert.strictEqual(a.S().protocolo.sessoes[0].quedas.length, 1);
+  assert.strictEqual(a.E("localStorage.getItem('lastro-camera-leve')"), null);
+  a.fechar();
+});
