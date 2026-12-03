@@ -185,6 +185,18 @@ export function CameraV3({ ctx }) {
             <Foto url={d.miniatura.url} alt={'Acabou de sair: ' + d.miniatura.pose} />
             {d.miniatura.tremida && <small>pode ter tremido</small>}
             <button data-a="cam-refazer" onClick={ctx.refazUltima}>Refazer</button>
+            <button data-a="cam-outra-pose" onClick={ctx.eraOutraPose}>Era outra pose</button>
+          </div>
+        )}
+        {d.suspeita && (
+          <div class="v3-cam-torta" role="alert">
+            <b>Essa parece {d.suspeita.vista === 'perfil' ? 'de perfil' : d.suspeita.vista === 'costas' ? 'de costas' : 'de frente'}.</b>
+            <span>A pose pedida era {d.suspeita.n}. A foto ficou guardada; escolha o que fazer.</span>
+            <Acoes>
+              <Botao data-a="susp-refaz" onClick={ctx.refazSuspeita}>Refazer</Botao>
+              <Botao tipo="contorno" data-a="susp-outra" onClick={ctx.outraPoseSuspeita}>É de outra pose</Botao>
+            </Acoes>
+            <Saida data-a="susp-segue" onClick={ctx.seguirSuspeita}>Está certa, seguir</Saida>
           </div>
         )}
         {d.torta && (
@@ -223,7 +235,7 @@ export function CameraV3({ ctx }) {
       {(x.ajuste || (sozinho && !correndo)) && x.deteccao === 'reserva' && (
         <p class="v3-apoio" data-a="cam-reserva">A detecção do corpo não está disponível agora: confira altura e distância pelas linhas e toque nas luzes.</p>
       )}
-      {!x.ajuste && !sozinho && !d.torta && (
+      {!x.ajuste && !sozinho && !d.torta && !d.suspeita && (
         <div class="v3-cam-fala">
           <p>“{x.fala}”{x.confira && <small>confira: {x.confira}</small>}</p>
           <button data-a="cam-fala" onClick={ctx.repeteFala} aria-label="Repetir a fala">{ic.som}</button>

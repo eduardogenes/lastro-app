@@ -216,12 +216,16 @@ test('sozinho, o toque que começa a sessão também espera as três luzes', asy
   a.fechar();
 });
 
-test('refazer uma foto pelo fim abre a câmera com o disparo, e só depois dele vem "Ver a sessão"', async () => {
+test('refazer uma foto pelo fim (abrir a foto, Refazer) abre a câmera com o disparo, e só depois dele vem "Ver a sessão"', async () => {
   const a = await novaSessao(x => x.E(`
     const fotos = {};
     ordemDePoses().forEach(function (id, i) { fotos[id] = { v: i + 1, ext: 'webp' }; });
     S.protocolo.sessoes = [{ d: hojeISO(), t: 1, m: 1, fotos: fotos }];`));
+  // tocar na foto abre ela (ver, trocar, refazer); refazer é um toque a mais
   a.clicar('[data-a="fim-foto-frente-relaxado"]');
+  await a.esperar(40);
+  assert.ok(a.$('[data-a="foto-trocar"]'), 'tocar não refaz direto: abre a foto');
+  a.clicar('[data-a="foto-refazer"]');
   await a.esperar(80);
   assert.strictEqual(a.vista().protocolo.pose, 'frente-relaxado');
   assert.ok(a.$('[data-a="cam-disparo"]'), 'o disparo, e não "Ver a sessão"');
@@ -271,5 +275,41 @@ test('a câmera segura a tela acesa e volta sozinha quando o iOS a desliga em se
   assert.strictEqual(a.vJ('ctx.cameraViva').pronta, true);
   a.v('ctx.fechaCamera');
   assert.strictEqual(a.E('querSegurar'), false);
+  a.fechar();
+});
+
+test('"Era outra pose": a foto que acabou de sair vai para a pose certa, e a sessão segue pela que falta', async () => {
+  const a = await novaSessao();
+  await abreCamera(a);
+  await confereTudo(a);
+  a.clicar('[data-a="cam-ajustado"]');
+  await a.esperar();
+  a.clicar('[data-a="cam-disparo"]');
+  await a.esperar(200);
+  assert.ok(fotoDeHoje(a, 'frente-relaxado'), 'saiu na pose 1');
+  assert.ok(a.$('[data-a="cam-outra-pose"]'), 'a miniatura oferece "Era outra pose"');
+  a.clicar('[data-a="cam-outra-pose"]');
+  await a.esperar(40);
+  a.clicar('[data-a="qual-pose-frente-bracos-afastados"]');
+  await a.esperar(200);
+  assert.ok(fotoDeHoje(a, 'frente-bracos-afastados') && !fotoDeHoje(a, 'frente-relaxado'), 'a foto foi para a pose 2');
+  assert.strictEqual(a.vista().protocolo.pose, 'frente-relaxado', 'a que vagou é a próxima');
+  a.fechar();
+});
+
+test('testar a voz antes: fala a primeira instrução e pergunta se ouviu; não ouviu, diz o que conferir', async () => {
+  const a = await novaSessao(function (a) { vozFalsa(a, false); });
+  a.clicar('[data-a="voz-testa"]');
+  await a.esperar();
+  assert.ok(a.J('window.__falas').some(t => /^Pose 1 de \d+\. Frente relaxado/.test(t)), 'a primeira instrução, falada');
+  assert.ok(a.$('[data-a="voz-ouvi"]'));
+  a.clicar('[data-a="voz-nao"]');
+  await a.esperar();
+  assert.ok(a.texto('.v3-voz-chk').includes('Bluetooth'));
+  a.clicar('[data-a="voz-testa"]');
+  await a.esperar();
+  a.clicar('[data-a="voz-ouvi"]');
+  await a.esperar();
+  assert.ok(a.texto('body').includes('A voz está chegando'));
   a.fechar();
 });

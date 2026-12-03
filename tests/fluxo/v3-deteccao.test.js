@@ -128,3 +128,26 @@ test('sozinho: o toque pede só o nível, e a contagem de cinco espera a pessoa 
   assert.ok([5, 4].indexOf(a.vista().camera.contagem) >= 0, 'parada na marca, conta cinco: ' + a.vista().camera.contagem);
   a.fechar();
 });
+
+test('a pose que não bate: de costas na pose de frente, a voz e a tela avisam, e a sequência espera', async () => {
+  const a = await camera();
+  // de costas: o ombro esquerdo à esquerda da foto e o rosto que não se vê
+  a.E(`const det = globalThis.__lastroPose.detecta; globalThis.__lastroPose.detecta = function () {
+    const p = det(); p[11] = Object.assign({}, p[11], { x: 0.38 }); p[12] = Object.assign({}, p[12], { x: 0.62 });
+    [0, 1, 2, 3, 4, 5, 6].forEach(function (i) { p[i] = Object.assign({}, p[i], { visibility: 0.05 }); }); return p; }`);
+  await a.esperar(250);
+  a.clicar('[data-a="luz-nivel"]');
+  await a.esperar();
+  a.clicar('[data-a="cam-ajustado"]');
+  await a.esperar();
+  a.clicar('[data-a="cam-disparo"]');
+  await a.esperar(200);
+  assert.ok(foto(a), 'a foto fica guardada');
+  const c = a.vJ('ctx.cameraViva');
+  assert.ok(c.suspeita && c.suspeita.vista === 'costas', 'desconfiou');
+  assert.ok(a.texto('.v3-cam-torta').includes('Essa parece de costas'));
+  a.clicar('[data-a="susp-segue"]');
+  await a.esperar();
+  assert.strictEqual(a.vJ('ctx.cameraViva').suspeita, null, 'estava certa: segue');
+  a.fechar();
+});

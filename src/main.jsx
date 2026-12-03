@@ -80,7 +80,7 @@ import * as LOUSA from './infra/lousa';
 import * as CAM from './infra/camera';
 import * as NIVEL from './infra/nivel';
 import * as POSE from './infra/pose';
-import { alinhamentoAutomatico, leCorpo, parado, rastroDe } from './dominio/deteccao';
+import { alinhamentoAutomatico, leCorpo, parado, rastroDe, orientacaoDoCorpo, orientacaoDaPose } from './dominio/deteccao';
 import { exifDoArquivo } from './infra/exif';
 import {
   CADENCIA_DIAS, CONFERE_SEMPRE, FALA_DO_AJUSTE, FALA_DO_FIM, PASSOS_DO_AJUSTE,
@@ -9085,6 +9085,7 @@ const FECHA_CAMADA = {
   agentes:   function () { CTX.fechaAgentes(); },
   ajuste:    function () { CTX.fechaAjuste(); },
   protocolo: function () { CTX.fechaProtocolo(); },
+  arrumar: function () { CTX.fechaArrumar(); },
   passos:    function () { CTX.fechaPassosDasFotos(); },
   fotos:     function () { CTX.fechaCentroDasFotos(); },
   noTempo:   function () { CTX.fechaNoTempo(); },
@@ -13104,7 +13105,8 @@ CTX.novaSessaoV3 = function () {
     // sem sessão anterior, não há "da última vez" para conferir
     temAnterior: anteriores.length > 0,
     total: posesDo(S.protocolo.poses).length,
-    passos: !!v.passos
+    passos: !!v.passos,
+    voz: v.voz || null
   };
 };
 
@@ -13116,6 +13118,22 @@ CTX.medirDepoisDasFotos = function () {
 };
 // O toque em começar é também o que libera o som (a D, estado 1): no Safari do
 // iOS, áudio só existe dentro de um toque (F58).
+/**
+ * TESTAR A VOZ antes da sessão (02/12/2026): três metros longe da tela é o
+ * pior lugar para descobrir que o som não sai. O toque libera a voz (iPhone)
+ * e fala a primeira instrução; a pessoa diz se ouviu.
+ */
+CTX.testaVoz = function () {
+  const v = view.protocolo; if (!v) return;
+  liberaVoz();
+  const lista = posesDo(S.protocolo.poses);
+  falaTexto('Pose 1 de ' + lista.length + '. ' + (lista[0] ? lista[0].n : '') + '.');
+  v.voz = 'ouviu?'; render();
+};
+CTX.respondeTesteDeVoz = function (ouviu) {
+  const v = view.protocolo; if (!v) return;
+  v.voz = ouviu ? 'ok' : 'nao'; render();
+};
 CTX.comecaSessaoDeFotos = function () { preparaAudio(); view.protocolo.montagem = false; render(); rola(0); };
 CTX.vaiParaPose = function (id) { view.protocolo.pose = id; render(); rola(0); };
 
@@ -13337,6 +13355,168 @@ async function apagaFotoDoCorpo(d, pose) {
   avisoComAcao('Foto na lixeira por ' + DIAS_NA_LIXEIRA + ' dias.', 'Desfazer', function () { restauraDaLixeira(k); });
   return true;
 }
+
+// ---------- TROCAR A POSIÇÃO DE UMA FOTO (pedido do dono, 02/12/2026) ----------
+// Sem ninguém orientando, a 1ª foto saiu na pose da 2ª e vice-versa. Trocar
+// leva a foto INTEIRA para a outra pose — os bytes, o original, a captura, o
+// alinhamento — e, se a outra pose já tinha foto, as duas trocam de lugar.
+// Para a sincronia e a nuvem, cada lado ganha uma versão nova: o outro aparelho
+// baixa a certa, e a lápide impede a versão velha de voltar. Nada vai para a
+// lixeira: nenhuma foto se perdeu, só mudou de lugar.
+
+/** Os bytes da foto e do original dela, daqui ou da nuvem. `null` se faltar algum. */
+async function bytesDaFotoInteira(d, pose, ref) {
+  let b = null;
+  const aqui = await CORPO.versaoAqui(d, pose, ref.ext);
+  if (aqui === ref.v || aqui === 'legado') b = await CORPO.le(d, pose, ref.ext);
+  if (!b && NUVEM.sessao()) { const r = await NUVEM.baixaCorpo(d, pose, ref.ext); if (r.ok && r.v) b = r.v; }
+  if (!b) return null;
+  let o = null;
+  if (ref.orig) {
+    o = await CORPO.leOriginal(d, pose, ref.orig.ext, ref.v);
+    if (!o && NUVEM.sessao()) { const r = await NUVEM.baixaCorpo(d, pose, CORPO.extDoOriginal(ref.v, ref.orig.ext)); if (r.ok && r.v) o = r.v; }
+    if (!o) return null;              // sem o original, a troca o perderia
+  }
+  return { foto: b, orig: o };
+}
+let trocandoFoto = false;
+/**
+ * Leva a foto de `de` para `para`, na sessão `d`. Com foto em `para`, as duas
+ * trocam; sem, `de` fica vazia (para tirar de novo). Devolve `true` se fez.
+ */
+async function trocaPosicaoDaFoto(d, de, para, silencioso) {
+  if (trocandoFoto || de === para || !poseDe(de) || !poseDe(para)) return false;
+  const ses0 = sessaoDe(S.protocolo.sessoes, d);
+  const a = ses0 && ses0.fotos[de], b = ses0 && ses0.fotos[para];
+  if (!a) return false;
+  trocandoFoto = true;
+  try {
+    const ba = await bytesDaFotoInteira(d, de, a);
+    const bb = b ? await bytesDaFotoInteira(d, para, b) : null;
+    if (!ba || (b && !bb)) { toast('Não deu para trocar: falta baixar uma das fotos, e sem internet ela não vem.'); return false; }
+    const ses = sessaoDe(S.protocolo.sessoes, d);
+    if (!ses || ses.fotos[de] !== a || ses.fotos[para] !== b) return false;   // mudou no meio (sincronia)
+    const morte = Date.now();
+    const leva = async function (ref, bytes, alvo, v) {
+      await CORPO.guarda(d, alvo, bytes.foto, ref.ext, v);
+      const nova = Object.assign({}, ref, { v: v });
+      delete nova.r;
+      if (ref.orig) await CORPO.guardaOriginal(d, alvo, bytes.orig, ref.orig.ext, v);
+      return nova;
+    };
+    // os originais dos nomes antigos saem (o nome leva a pose e a versão)
+    const velhos = [[de, a], [para, b]].filter(function (x) { return x[1]; });
+    const novaA = await leva(a, ba, para, morte + 1);
+    const novaB = b ? await leva(b, bb, de, morte + 2) : null;
+    lapide(chaveDeFotoDoCorpo(d, de), morte);
+    if (b) lapide(chaveDeFotoDoCorpo(d, para), morte);
+    velhos.forEach(function (x) {
+      const pose = x[0], ref = x[1];
+      if (ref.orig) { CORPO.esqueceOriginal(d, pose, ref.orig.ext, ref.v); apagaOriginalDaNuvemDepois(d, pose, ref.v, ref.orig.ext); }
+    });
+    // no outro formato, o arquivo velho ficaria no bucket para sempre
+    if (b && a.ext !== b.ext) { apagaDaNuvemDepois(d, de, a.ext); apagaDaNuvemDepois(d, para, b.ext); }
+    if (!b) { await CORPO.esquece(d, de, a.ext); apagaDaNuvemDepois(d, de, a.ext); }
+    ses.fotos = Object.assign({}, ses.fotos);
+    ses.fotos[para] = novaA;
+    if (novaB) ses.fotos[de] = novaB; else delete ses.fotos[de];
+    ses.m = Date.now();
+    CORPO.solta(d, de); CORPO.solta(d, para);
+    await CORPO.carrega(d, para, novaA);
+    if (novaB) await CORPO.carrega(d, de, novaB);
+    await save(); render();
+    if (!silencioso) {
+      const n = function (id) { const p = poseDe(id); return p ? p.n : id; };
+      avisoComAcao(b ? 'Trocadas: ' + n(de) + ' e ' + n(para) + '.' : 'Foto levada para ' + n(para) + '. ' + n(de) + ' ficou para tirar de novo.',
+        'Desfazer', function () { trocaPosicaoDaFoto(d, para, de, true); });
+    }
+    return true;
+  } catch (e) {
+    toast('Não deu para trocar as fotos.');
+    return false;
+  } finally { trocandoFoto = false; }
+}
+CTX.trocaPosicaoDaFoto = function (d, de, para) { return trocaPosicaoDaFoto(d || (view.protocolo && view.protocolo.d), de, para); };
+
+/** As poses da sessão aberta, com a foto de cada uma (ou o lugar vazio). */
+function posesComFoto(d) {
+  const ses = sessaoDe(S.protocolo.sessoes, d);
+  return posesDo(S.protocolo.poses).map(function (p, i) {
+    const f = ses && ses.fotos[p.id];
+    return { id: p.id, n: p.n, i: i + 1, tem: !!f, url: f ? CORPO.urlDaFoto(d, p.id, f) : null, enq: (f && f.enq) || null };
+  });
+}
+// ARRUMAR POSIÇÕES: toque na foto do lugar errado, depois no lugar certo.
+CTX.abreArrumar = function () {
+  const v = view.protocolo; if (!v) return;
+  v.arrumar = { sel: null, ultima: null };
+  garanteBytesDoCorpo([v.d]);
+  render(); rola(0);
+};
+CTX.fechaArrumar = function () { const v = view.protocolo; if (!v || !v.arrumar) return; v.arrumar = null; render(); };
+CTX.arrumarV3 = function () {
+  const v = view.protocolo; if (!v || !v.arrumar) return null;
+  const poses = posesComFoto(v.d);
+  const n = function (id) { const p = poses.filter(function (x) { return x.id === id; })[0]; return p ? p.n : id; };
+  const u = v.arrumar.ultima;
+  return { sel: v.arrumar.sel, poses: poses, ultima: u ? { de: n(u.de), para: n(u.para), troca: u.troca } : null };
+};
+CTX.tocaNoArrumar = async function (id) {
+  const v = view.protocolo; if (!v || !v.arrumar) return;
+  const a = v.arrumar;
+  const ses = sessaoDe(S.protocolo.sessoes, v.d);
+  if (a.sel == null) {
+    if (!(ses && ses.fotos[id])) return;     // começa por uma foto
+    a.sel = id; a.ultima = null; render(); return;
+  }
+  if (a.sel === id) { a.sel = null; render(); return; }
+  const de = a.sel, troca = !!(ses && ses.fotos[id]);
+  a.sel = null; render();
+  if (await trocaPosicaoDaFoto(v.d, de, id, true)) { if (view.protocolo === v && v.arrumar) { v.arrumar.ultima = { de: de, para: id, troca: troca }; render(); } }
+};
+CTX.desfazArrumar = async function () {
+  const v = view.protocolo; if (!v || !v.arrumar || !v.arrumar.ultima) return;
+  const u = v.arrumar.ultima;
+  v.arrumar.ultima = null; render();
+  await trocaPosicaoDaFoto(v.d, u.para, u.de, true);
+};
+CTX.cancelaArrumar = function () { const v = view.protocolo; if (v && v.arrumar) { v.arrumar.sel = null; render(); } };
+
+// A FOTO DA SESSÃO, tocada no fim ou na lista: ver grande, trocar de posição,
+// refazer ou apagar. Tocar não refaz mais direto (era fácil refazer sem querer).
+CTX.abreFotoDaSessao = function (id) {
+  const v = view.protocolo; if (!v) return;
+  CTX.abreFolha({ k: 'fotoDaSessao', id: id });
+};
+CTX.fotoDaSessaoV3 = function (id) {
+  const v = view.protocolo; if (!v) return null;
+  const ses = sessaoDe(S.protocolo.sessoes, v.d);
+  const f = ses && ses.fotos[id];
+  const p = posesComFoto(v.d).filter(function (x) { return x.id === id; })[0];
+  if (!p || !f) return null;
+  const fora = f.cap && Array.isArray(f.cap.fora) && f.cap.fora.length;
+  return Object.assign({}, p, { hora: f.v > 1577836800000 ? horaHHMM(f.v) : '', fora: !!fora });
+};
+/** "Esta foto é de qual pose?": todas as poses, com a foto de cada uma. */
+CTX.qualPoseV3 = function (id) {
+  const v = view.protocolo; if (!v) return null;
+  return posesComFoto(v.d).map(function (p) { return Object.assign({}, p, { atual: p.id === id }); });
+};
+CTX.escolhePoseDaFoto = async function (de, para) {
+  const v = view.protocolo; if (!v) return;
+  CTX.fechaFolha();
+  const c = view.camera;
+  const ok = de !== para && await trocaPosicaoDaFoto(v.d, de, para);
+  // na câmera, a sessão segue pela pose que falta agora (pode ser a que vagou)
+  if (c && view.camera === c) {
+    if (ok) {
+      const prox = proximaComAdiadas(sessaoDe(S.protocolo.sessoes, v.d));
+      if (prox) { v.pose = prox; c.fim = false; c.fantasmaD = fantasmaDaPose(prox, v.d, c.quem); }
+      render();
+    }
+    CTX.retomaFalaDaCamera();
+  }
+};
 
 // ---------- a LIXEIRA das fotos do corpo (dominio/lixeira.ts) ----------
 function lixeiraDeFotos() { if (!Array.isArray(S.lixeira)) S.lixeira = []; return S.lixeira; }
@@ -13737,6 +13917,7 @@ CTX.sessaoDeFotos = function () {
     proxima: i < lista.length - 1,
     pontos: lista.map(function (p) {
       return { id: p.id, n: p.n, feita: !!(ses && ses.fotos[p.id]), atual: p.id === v.pose,
+               url: ses && ses.fotos[p.id] ? CORPO.urlDaFoto(v.d, p.id, ses.fotos[p.id]) : null,
                naoGuardada: !!(v.naoGuardada && v.naoGuardada.pose === p.id),
                adiada: !!(v.adiadas && v.adiadas[p.id] && !(ses && ses.fotos[p.id])) };
     }),
@@ -17272,6 +17453,7 @@ function detectaNoQuadro(tela) {
   let pts = null;
   try { pts = detector.detecta(tela, agora); }
   catch (e) { c.detParou = 'falhou'; c.det.ativa = false; render(); return; }
+  d.pts = pts;                          // os pontos do último quadro: a orientação do disparo
   d.vezes = d.vezes.filter(function (t) { return agora - t < 2000; }).concat([agora]);
   d.qps = d.vezes.length / 2;
   if (agora - d.desde > AQUECIMENTO && d.qps < QPS_MINIMO) { c.detParou = 'lenta'; d.ativa = false; render(); return; }
@@ -17903,6 +18085,20 @@ async function guardaESegue(c, v, reduzida, jaClicou) {
   c.preta = null;
   // o giro até a pose nova, grande na tela e dito junto (a D, estado 4)
   c.giro = prox ? (giroEntre(era, prox) || null) : null;
+  // A POSE QUE NÃO BATE (02/12/2026): pelos pontos do corpo no disparo, de
+  // frente, de costas ou de perfil. Quando não é o que a pose pede, a voz diz
+  // na hora e a sequência espera a escolha — antes que vire duas fotos trocadas.
+  const vista = deteccaoAtiva(c) ? orientacaoDoCorpo(c.det.pts) : null;
+  const pedida = orientacaoDaPose((poseDe(era) || {}).giro);
+  if (vista && vista !== pedida) {
+    c.suspeita = { pose: era, prox: prox, vista: vista, n: (poseDe(era) || {}).n || era };
+    c.seguido = false; sequencia++;
+    clearTimeout(falaT); falaT = null;
+    c.fim = false;
+    render();
+    falaTexto('Essa parece ' + (vista === 'perfil' ? 'de perfil' : vista === 'costas' ? 'de costas' : 'de frente') + '. A pose pedida era ' + c.suspeita.n + '.');
+    return;
+  }
   if (c.quem === 'alguem') {
     mostraMiniatura(c, v.d, era, reduzida);
     clearTimeout(falaT);
@@ -17976,6 +18172,57 @@ CTX.refazUltima = function () {
   clearTimeout(miniaturaT); miniaturaT = null;
   c.miniatura = null;
   voltaParaPose(c, v, pose);
+};
+
+/**
+ * "ERA OUTRA POSE" (02/12/2026): a foto que acabou de sair foi tirada na pose
+ * errada. A fala da seguinte espera; quem fotografa escolhe a pose certa, a
+ * foto vai para lá, e a sessão segue pela que falta.
+ */
+CTX.eraOutraPose = function () {
+  const c = view.camera, v = view.protocolo;
+  if (!c || !v || !c.miniatura || c.guardando) return;
+  const pose = c.miniatura.pose;
+  clearTimeout(falaT); falaT = null;
+  clearTimeout(miniaturaT); miniaturaT = null;
+  c.miniatura = null; c.anunciada = null;
+  render();
+  CTX.abreFolha({ k: 'qualPose', id: pose, camera: true });
+};
+/** Fechou a escolha sem trocar: a fala da pose de agora, que tinha ficado esperando. */
+CTX.retomaFalaDaCamera = function () {
+  const c = view.camera, v = view.protocolo;
+  if (!c || !v) return;
+  c.anunciada = v.pose;
+  falaPose(v.pose);
+};
+
+/** A pose que não bateu: refazer a mesma pose. */
+CTX.refazSuspeita = function () {
+  const c = view.camera, v = view.protocolo;
+  if (!c || !v || !c.suspeita) return;
+  const pose = c.suspeita.pose;
+  c.suspeita = null;
+  voltaParaPose(c, v, pose);
+};
+/** A pose que não bateu: a foto é de outra pose (a mesma escolha do "Era outra pose"). */
+CTX.outraPoseSuspeita = function () {
+  const c = view.camera;
+  if (!c || !c.suspeita) return;
+  const pose = c.suspeita.pose;
+  c.suspeita = null; render();
+  CTX.abreFolha({ k: 'qualPose', id: pose, camera: true });
+};
+/** A pose que não bateu: estava certa (o app errou). A sessão segue. */
+CTX.seguirSuspeita = function () {
+  const c = view.camera, v = view.protocolo;
+  if (!c || !c.suspeita) return;
+  const s0 = c.suspeita;
+  c.suspeita = null;
+  render();
+  if (!s0.prox) { falaTexto(FALA_DO_FIM); c.fim = true; render(); return; }
+  if (c.quem === 'sozinho') { c.seguido = true; falaPose(s0.prox, s0.pose, seguirDepoisDaFala(c.giro)); }
+  else { c.anunciada = s0.prox; falaPose(s0.prox, s0.pose); }
 };
 
 /** A foto torta: repetir, o caminho certo. Nada é guardado. */
@@ -18175,6 +18422,7 @@ CTX.cameraViva = function () {
     confira: [CONFERE_SEMPRE, ((c.miniatura && lista.filter(function (p) { return p.id === c.miniatura.pose; })[0]) || lista[i]).confira].filter(Boolean),
     erroComum: lista[i].erro,
     torta: c.torta ? { txt: c.torta.txt } : null,
+    suspeita: c.suspeita ? { vista: c.suspeita.vista, n: c.suspeita.n } : null,
     // a voz não saiu: a frase vai na tela, com o que conferir no iPhone
     semVoz: c.semVoz ? c.semVoz.txt : null,
     miniatura: c.miniatura ? {

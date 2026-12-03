@@ -66,6 +66,26 @@ function NovaSessao({ ctx, s }) {
           </Apoio>
         </Secao>
       )}
+      <Secao titulo="A voz" nota="a três metros, ela é quem guia">
+        {n.voz === 'ouviu?' ? <>
+          <Apoio>Afaste-se como na hora das fotos. Você ouviu “Pose 1 de {n.total}”?</Apoio>
+          <Acoes>
+            <Botao tipo="contorno" data-a="voz-ouvi" onClick={() => ctx.respondeTesteDeVoz(true)}>{ic.ok} Ouvi</Botao>
+            <Botao tipo="contorno" data-a="voz-nao" onClick={() => ctx.respondeTesteDeVoz(false)}>Não ouvi</Botao>
+          </Acoes>
+        </> : n.voz === 'nao' ? <>
+          <div class="v3-voz-chk">
+            <p><b>1</b>O volume do iPhone, pelos botões do lado (não é o da campainha).</p>
+            <p><b>2</b>Fone ou caixa Bluetooth conectados levam a voz para eles.</p>
+            <p><b>3</b>Uma ligação em andamento cala a voz do app.</p>
+            <p><b>4</b>Se nada resolver, a câmera mostra cada instrução grande na tela, e quem fotografa lê para você.</p>
+          </div>
+          <Acoes><Botao tipo="contorno" data-a="voz-testa" onClick={ctx.testaVoz}>{ic.som} Testar de novo</Botao></Acoes>
+        </> : <>
+          {n.voz === 'ok' ? <Apoio>A voz está chegando.</Apoio> : <Apoio>Antes de ir para a marca, confira se a voz chega até lá.</Apoio>}
+          <Acoes><Botao tipo="contorno" data-a="voz-testa" onClick={ctx.testaVoz}>{ic.som} Testar a voz</Botao></Acoes>
+        </>}
+      </Secao>
       <Secao>
         <Acoes>
           {n.quem === 'novo'
@@ -126,6 +146,16 @@ function PelaMetade({ ctx, s }) {
         )}
         <Apoio>A sessão fica salva como está. A câmera do sistema não mostra a foto anterior por cima; a do app, sim.</Apoio>
       </Secao>
+      {feitas > 0 && <Secao titulo="As fotos" nota="toque numa para ver ou trocar">
+        <div class="v3-grade">
+          {s.pontos.filter(p => p.feita).map(p => (
+            <button key={p.id} data-a={'metade-foto-' + p.id} aria-label={p.n + '. Ver, trocar de posição ou refazer'} onClick={() => ctx.abreFotoDaSessao(p.id)}>
+              <Foto url={p.url} alt={p.n} vazio="buscando…" />
+            </button>
+          ))}
+        </div>
+        <Acoes><Botao tipo="contorno" cheio data-a="metade-arrumar" onClick={ctx.abreArrumar}>{ic.troca} Arrumar posições</Botao></Acoes>
+      </Secao>}
       <Secao titulo="As poses" nota="toque para escolher">
         <div>
           {s.pontos.map((p, i) => (
@@ -158,15 +188,16 @@ function Fim({ ctx, fim }) {
         </Acoes>
         <Saida data-a="fim-fechar" onClick={ctx.fechaProtocolo}>Fechar</Saida>
       </Bloco>
-      <Secao titulo={'As ' + fim.fotos.length} nota="toque para refazer uma">
+      <Secao titulo={'As ' + fim.fotos.length} nota="toque numa para ver">
         <div class="v3-grade">
           {fim.fotos.map(f => (
-            <button key={f.id} data-a={'fim-foto-' + f.id} aria-label={'Refazer: ' + f.n + (f.fora ? ', fora do padrão' : '')}
-                    onClick={() => ctx.refazPoseDaSessao(f.id)}>
+            <button key={f.id} data-a={'fim-foto-' + f.id} aria-label={f.n + (f.fora ? ', fora do padrão' : '') + '. Ver, trocar de posição ou refazer'}
+                    onClick={() => ctx.abreFotoDaSessao(f.id)}>
               <Foto url={f.url} enq={f.enq} alt={f.n} marca={f.fora} vazio="buscando…" />
             </button>
           ))}
         </div>
+        <Acoes><Botao tipo="contorno" cheio data-a="fim-arrumar" onClick={ctx.abreArrumar}>{ic.troca} Arrumar posições</Botao></Acoes>
       </Secao>
       <Secao titulo="A cópia">
         <Apoio>{fim.subida}</Apoio>
@@ -175,6 +206,80 @@ function Fim({ ctx, fim }) {
         <Apoio>{fim.proxima}</Apoio>
       </Secao>
     </>
+  );
+}
+
+/**
+ * ARRUMAR POSIÇÕES (02/12/2026; protótipo EnKrBfFKv2xpNksbR1H7LK): toque na
+ * foto do lugar errado e depois no lugar certo; as duas trocam. O nome em cada
+ * lugar é a pose daquele lugar; vazio, ele recebe a foto e o de origem fica
+ * para tirar de novo.
+ */
+export function ArrumarPosicoes({ ctx }) {
+  const arr = ctx.arrumarV3();
+  if (!arr) return null;
+  return (
+    <>
+      <Cabecalho titulo="Arrumar posições" aoVoltar={ctx.fechaArrumar} />
+      <Secao>
+        <div class={'v3-arr-faixa' + (arr.ultima ? ' ok' : '')} role="status">
+          {arr.ultima ? ic.ok : ic.troca}
+          <span>{arr.ultima
+            ? (arr.ultima.troca ? 'Trocadas: ' + arr.ultima.de + ' e ' + arr.ultima.para + '.' : 'Levada para ' + arr.ultima.para + '. ' + arr.ultima.de + ' ficou para tirar de novo.')
+            : arr.sel ? 'Agora toque no lugar certo desta foto.' : 'Toque na foto que está no lugar errado, depois no lugar certo. Elas trocam.'}</span>
+          {arr.ultima && <button data-a="arrumar-desfaz" onClick={ctx.desfazArrumar}>Desfazer</button>}
+          {!arr.ultima && arr.sel && <button data-a="arrumar-cancela" onClick={ctx.cancelaArrumar}>Cancelar</button>}
+        </div>
+        <div class="v3-arr">
+          {arr.poses.map(p => (
+            <button key={p.id} class={'v3-arr-l' + (arr.sel === p.id ? ' sel' : arr.sel ? ' alvo' : '') + (p.tem ? '' : ' vazio')}
+                    data-a={'arrumar-' + p.id} aria-pressed={arr.sel === p.id ? 'true' : 'false'}
+                    aria-label={p.i + '. ' + p.n + (p.tem ? '' : ', sem foto') + (arr.sel === p.id ? ', escolhida' : '')}
+                    onClick={() => ctx.tocaNoArrumar(p.id)}>
+              {p.tem ? <Foto url={p.url} enq={p.enq} alt="" vazio="buscando…" /> : <span class="v3-arr-vz" />}
+              <i class="v3-arr-n">{p.i}</i>
+              <span class="v3-arr-t">{p.n}</span>
+            </button>
+          ))}
+        </div>
+        <Apoio>A foto leva tudo dela junto: o alinhamento, a lente, o nível e o horário.</Apoio>
+        <Acoes><Botao data-a="arrumar-pronto" onClick={ctx.fechaArrumar}>Pronto</Botao></Acoes>
+      </Secao>
+    </>
+  );
+}
+
+/** A FOTO DA SESSÃO: grande, com trocar de posição, refazer e apagar. */
+export function FolhaFotoDaSessao({ ctx, f }) {
+  const x = ctx.fotoDaSessaoV3(f.id);
+  if (!x) return null;
+  return (
+    <Folha titulo={x.i + '. ' + x.n} sub={(x.hora ? 'hoje às ' + x.hora.replace(':', 'h') : '') + (x.fora ? ' · fora do padrão' : '')} aoFechar={() => ctx.fechaFolha()}>
+      <div class="v3-foto-grande"><Foto url={x.url} enq={x.enq} alt={x.n} vazio="buscando…" /></div>
+      <Acoes><Botao data-a="foto-trocar" onClick={() => { ctx.fechaFolha(); ctx.abreFolha({ k: 'qualPose', id: f.id }); }}>{ic.troca} Trocar de posição</Botao></Acoes>
+      <Acoes><Botao tipo="contorno" cheio data-a="foto-refazer" onClick={() => { ctx.fechaFolha(); ctx.refazPoseDaSessao(f.id); }}>{ic.camera} Refazer esta pose</Botao></Acoes>
+      <Saida data-a="foto-apagar" onClick={() => { ctx.fechaFolha(); ctx.apagaFotoDoCorpo(f.id); }}>Apagar (vai para a lixeira)</Saida>
+    </Folha>
+  );
+}
+
+/** "Esta foto é de qual pose?": se a escolhida tem foto, as duas trocam; vazia, esta vai para lá. */
+export function FolhaQualPose({ ctx, f }) {
+  const l = ctx.qualPoseV3(f.id);
+  if (!l) return null;
+  return (
+    <Folha titulo="Esta foto é de qual pose?" sub="Se a pose escolhida já tem foto, as duas trocam de lugar. Se está vazia, esta vai para lá, e este lugar fica para tirar de novo."
+           aoFechar={() => { ctx.fechaFolha(); if (f.camera) ctx.retomaFalaDaCamera(); }}>
+      <div class="v3-qual">
+        {l.map(p => (
+          <button key={p.id} class="v3-qual-l" data-a={'qual-pose-' + p.id} aria-current={p.atual ? 'true' : undefined}
+                  onClick={() => ctx.escolhePoseDaFoto(f.id, p.id)}>
+            <span class="v3-qual-m">{p.tem ? <Foto url={p.url} enq={p.enq} alt="" vazio=" " /> : null}</span>
+            <span class="t"><b>{p.i}. {p.n}</b><small>{p.atual ? 'onde ela está agora' : p.tem ? 'tem foto: as duas trocam' : 'vazia: ela vai para lá'}</small></span>
+          </button>
+        ))}
+      </div>
+    </Folha>
   );
 }
 

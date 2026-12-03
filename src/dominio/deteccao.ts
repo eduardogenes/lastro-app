@@ -158,3 +158,46 @@ export function alinhamentoAutomatico(l: Leitura | null | undefined, agora: numb
   if (Math.abs(n.z - 1) < REGUA.tolDistancia && Math.abs(n.cx - 0.5) < 0.01 && Math.abs(n.cy - 0.5) < 0.01) return null;
   return Object.assign(n, { auto: 1 as const });
 }
+
+// ---- DE QUE LADO O CORPO ESTÁ (02/12/2026, pedido do dono) ----
+// Sem ninguém orientando, a foto saiu na pose errada e ninguém viu. O app já
+// lê os pontos do corpo em cada disparo; deles sai se a pessoa estava de
+// frente, de costas ou de perfil — só isso, que é o que dá para afirmar com
+// segurança. Dentro da frente (relaxado, braços afastados, bíceps) quem decide
+// é quem olha. Na dúvida, `null`, e o app não diz nada.
+
+export type Orientacao = 'frente' | 'costas' | 'perfil';
+
+/**
+ * A orientação pelos ombros e pelo rosto. Ombros estreitos em relação ao
+ * tronco: perfil. Largos: frente ou costas, e aí decidem juntos o lado dos
+ * ombros (de frente, o ombro ESQUERDO da pessoa aparece à direita da foto) e
+ * o rosto visto ou não. Os dois sinais têm de concordar, ou o rosto tem de
+ * ser muito claro sozinho.
+ */
+export function orientacaoDoCorpo(pts: Ponto[] | null | undefined): Orientacao | null {
+  if (!pts || pts.length < 25) return null;
+  const v = (p: Ponto) => (typeof p.visibility === 'number' ? p.visibility : 1);
+  const oE = pts[I.ombroE], oD = pts[I.ombroD], qE = pts[I.quadrilE], qD = pts[I.quadrilD];
+  if (!oE || !oD || !qE || !qD || v(oE) < REGUA.visivel || v(oD) < REGUA.visivel) return null;
+  // em unidades iguais nos dois eixos (o quadro é 3:4)
+  const largura = Math.abs(oE.x - oD.x) * 3;
+  const tronco = Math.abs((qE.y + qD.y) / 2 - (oE.y + oD.y) / 2) * 4;
+  if (!(tronco > 0)) return null;
+  const r = largura / tronco;
+  if (r < 0.4) return 'perfil';
+  if (r < 0.6) return null;
+  const rosto = Math.max(v(pts[I.nariz]), v(pts[I.olhoE]), v(pts[I.olhoD]));
+  const peloLado: Orientacao = oE.x > oD.x ? 'frente' : 'costas';
+  const peloRosto: Orientacao | null = rosto >= 0.6 ? 'frente' : rosto <= 0.3 ? 'costas' : null;
+  if (peloRosto === peloLado) return peloLado;
+  if (rosto >= 0.9) return 'frente';
+  if (rosto <= 0.1) return 'costas';
+  return null;
+}
+
+/** A orientação que a pose pede, pelo giro dela (0 frente, 180 costas, 90 e 270 perfil). */
+export function orientacaoDaPose(giro: number | null | undefined): Orientacao {
+  const g = (((giro || 0) % 360) + 360) % 360;
+  return g === 180 ? 'costas' : g === 90 || g === 270 ? 'perfil' : 'frente';
+}

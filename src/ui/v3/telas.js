@@ -42,7 +42,7 @@ export const TELAS_V3 = {
 // `telaCheia()` e `folhaDe()`, em `src/main.jsx`. Componente recebe `{ ctx }`
 // (destino) ou `{ ctx, f }` (folha, com o item da pilha).
 import { FolhaAviso } from './base.jsx';
-import { SessaoDeFotos, PassosDasFotos, FolhaPreparo } from './telas/sessaofotos.jsx';
+import { SessaoDeFotos, PassosDasFotos, FolhaPreparo, FolhaFotoDaSessao, FolhaQualPose, ArrumarPosicoes } from './telas/sessaofotos.jsx';
 import { CameraV3 } from './telas/camera.jsx';
 import {
   AjustarV3, CentroDasFotos, Comparar, FolhaFotoComparada, FolhaMandar, GaleriaFotoV3, GaleriaV3, LixeiraV3, NoTempo
@@ -52,6 +52,7 @@ export const DESTINOS_V3 = {
   // Fase 1, fotos
   protocolo: SessaoDeFotos,
   passos: PassosDasFotos,
+  arrumar: ArrumarPosicoes,
   camera: CameraV3,
   fotos: CentroDasFotos,
   comparar: Comparar,
@@ -85,7 +86,7 @@ export const DESTINOS_V3 = {
   add: RegistrarPassadoV3,
   retro: RetrospectivaV3
 };
-export const FOLHAS_V3 = { aviso: FolhaAviso, preparo: FolhaPreparo, fotoComparada: FolhaFotoComparada, mandar: FolhaMandar,
+export const FOLHAS_V3 = { aviso: FolhaAviso, preparo: FolhaPreparo, fotoDaSessao: FolhaFotoDaSessao, qualPose: FolhaQualPose, fotoComparada: FolhaFotoComparada, mandar: FolhaMandar,
   ligarMedidas: FolhaLigarMedidas, comoMedir: FolhaComoMedir, corrigeMarca: FolhaCorrigeMarca, bio: FolhaBioV3,
   listaTreino: FolhaListaTreino, mudarEx: FolhaMudarEx, separaPar: FolhaSeparaPar, corrigeSerie: FolhaCorrigeSerie, dorEx: FolhaDorEx, aulaTexto: FolhaAulaTexto, menuSessao: FolhaMenuSessaoV3,
   renomeiaEx: FolhaRenomeiaEx,

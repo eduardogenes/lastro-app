@@ -119,6 +119,8 @@ export function camadasAbertas(view, passoInicial) {
   if (view.protocolo) c.push('protocolo');
   // Os três passos para quem nunca fotografou (visual novo), de dentro da sessão.
   if (view.protocolo && view.protocolo.passos) c.push('passos');
+  // "Arrumar posições" (02/12/2026): trocar as fotos de lugar, de dentro da sessão.
+  if (view.protocolo && view.protocolo.arrumar) c.push('arrumar');
   if (view.ajuste) c.push('ajuste');
   if (view.camera) c.push('camera');
   // Ajustes é destino e não lugar: um botão no canto do Agora.
