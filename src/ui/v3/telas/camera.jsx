@@ -255,7 +255,7 @@ export function CameraV3({ ctx }) {
         {d.leve && !correndo && (
           <Saida data-a="cam-leve" onClick={() => ctx.abreFolha({
             k: 'aviso', seguro: true, titulo: 'Modo leve',
-            texto: 'O celular ficou no limite numa sessão, e a câmera passou a trabalhar mais leve: sem a detecção do corpo (altura e distância conferidas a olho), a tela mais devagar e a foto tirada do quadro do vídeo, sem o original de 12 MP. Volte à câmera completa se trocou de celular ou se a última sessão correu bem.',
+            texto: 'O celular ficou no limite numa sessão, e a câmera passou a trabalhar mais leve: sem a detecção do corpo (altura e distância conferidas a olho) e com a tela mais devagar. A foto continua sendo a da câmera, na qualidade cheia. Volte à câmera completa se trocou de celular ou se a última sessão correu bem.',
             nao: 'Manter leve', sim: 'Usar a câmera completa', aoSim: ctx.desligaModoLeve
           })}>Modo leve ligado</Saida>
         )}

@@ -133,7 +133,8 @@ describe('a câmera na 1×', () => {
   it('pede o zoom 1 quando a câmera deixa escolher', async () => {
     const f = faixa({ min: 0.5, max: 10 });
     expect(await fixaZoom(f.stream)).toBe(true);
-    expect(f.pedidos).toEqual([{ advanced: [{ zoom: 1 }] }]);
+    // o tamanho vai junto: sozinho, o zoom fazia o Safari esquecer os 1920×1440 (02/12/2026)
+    expect(f.pedidos).toEqual([{ width: { ideal: 1920 }, height: { ideal: 1440 }, advanced: [{ zoom: 1 }] }]);
   });
   it('sem zoom, ou sem a 1× na faixa, deixa como abriu', async () => {
     const a = faixa(null), b = faixa({ min: 2, max: 6 });

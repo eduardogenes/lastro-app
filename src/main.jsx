@@ -13301,6 +13301,8 @@ function registroDaCaptura(r) {
   if (typeof r.ms === 'number') cap.ms = Math.round(r.ms);
   if (r.mem) cap.mem = 1;
   if (r.leve) cap.leve = 1;
+  if (Array.isArray(r.vid)) cap.vid = r.vid;
+  if (r.baixa) cap.baixa = 1;
   return cap;
 }
 const FOTO_DEITADA = 'A foto saiu cortada pelo navegador e não foi guardada. Tire de novo.';
@@ -17631,6 +17633,8 @@ CTX.abreCamera = async function () {
   // a 1× antes de ler a lente: o que fica gravado é o zoom que a câmera
   // devolveu depois do pedido (F5)
   await CAM.fixaZoom(r.stream);
+  // e confere o tamanho do quadro vivo: pequeno, pede de novo (ver `fixaZoom`)
+  aberta.video = await CAM.garanteTamanho(r.stream);
   if (view.camera !== aberta) return;
   aberta.pronta = true;
   aberta.lente = CAM.lenteDe(r.stream);
@@ -17717,6 +17721,7 @@ async function reabreCameraSeParou() {
   if (!r.ok) { c.erro = r.msg; render(); return; }
   streamCamera = r.stream;
   await CAM.fixaZoom(r.stream);
+  c.video = await CAM.garanteTamanho(r.stream);
   if (view.camera !== c) return;
   c.pronta = true; c.lente = CAM.lenteDe(r.stream);
   render();
@@ -18071,7 +18076,13 @@ async function capturaAgora() {
     c.contagem = null;
     c.seguido = false;
     c.guardando = false;
-    if (e && (e.name === 'SemMemoria' || e.message === 'sem-memoria')) {
+    if (e && e.name === 'BaixaResolucao') {
+      // a câmera entregou uma imagem pequena demais: reabre e repete a pose
+      falaTexto('A câmera entregou uma imagem pequena demais. Vou reabrir; repita a pose.');
+      toast('A câmera entregou uma imagem pequena demais e a foto não foi guardada. A câmera foi reaberta: tire de novo.');
+      if (streamCamera) { try { streamCamera.getVideoTracks()[0].stop(); } catch (x) { /* ok */ } }
+      reabreCameraSeParou();
+    } else if (e && (e.name === 'SemMemoria' || e.message === 'sem-memoria')) {
       // nem a nova tentativa coube: o aparelho está sem memória, não é a câmera
       ligaModoLeve(c, 'memoria');
       falaTexto('O celular ficou sem memória para esta foto. Vamos de novo.');
@@ -18093,6 +18104,8 @@ async function capturaAgora() {
  * e fica lembrado no aparelho para a próxima sessão começar leve.
  */
 const LIMITE_DA_FOTO_MS = 5000;
+/** Abaixo disto (o lado menor da foto guardada) a foto não serve para comparar. */
+const LADO_MINIMO_DA_FOTO = 1000;
 const CHAVE_CAMERA_LEVE = 'lastro-camera-leve';
 function cameraLeveLembrada() { try { return !!localStorage.getItem(CHAVE_CAMERA_LEVE); } catch (e) { return false; } }
 function ligaModoLeve(c, porque) {
@@ -18100,7 +18113,7 @@ function ligaModoLeve(c, porque) {
   c.leve = porque || 'lenta';
   c.pintadaEm = 0;
   try { localStorage.setItem(CHAVE_CAMERA_LEVE, JSON.stringify({ porque: c.leve, em: Date.now() })); } catch (e) { /* ok */ }
-  toast('O celular está no limite: liguei o modo leve. A detecção do corpo desliga; confira altura e distância a olho.');
+  toast('O celular está no limite: liguei o modo leve. A detecção do corpo desliga; confira altura e distância a olho. A foto segue na qualidade cheia.');
   render();
 }
 /** Quem quiser de volta a câmera completa (o aparelho trocado, por exemplo). */
@@ -18134,9 +18147,10 @@ async function pixelsDaCamera(el, dados, c) {
   let quadro = null;
   try { quadro = CORPO.congela(el); }
   catch (e) { if (!semMemoria(e)) throw e; falhaDeMemoria = true; }
-  // no modo leve, a foto de 12 MP nem é pedida: o quadro em pé já cobre a
-  // cópia da tela, e abrir 48 MB na memória é o que derrubava o aparelho
-  const foto = leve ? null : await CAM.tiraFoto(streamCamera);
+  // A foto de verdade é pedida SEMPRE, também no modo leve: sem ela, a foto
+  // vinha do quadro vivo, e um quadro pequeno virou uma sessão inteira em
+  // 144×192 (02/12/2026). A memória que derrubava a página é solta a cada foto.
+  const foto = await CAM.tiraFoto(streamCamera);
   let r = null, original = null;
   if (foto) {
     try {
@@ -18162,7 +18176,19 @@ async function pixelsDaCamera(el, dados, c) {
   // quanto levou, e se faltou memória: é por aqui que se confere, nos dados,
   // se o aparelho aguenta a sessão (`Captura.ms`, `Captura.mem`)
   out.ms = Date.now() - t0;
+  // o tamanho do quadro vivo no disparo: é por ele que se confere a câmera
+  if (el && el.videoWidth) out.vid = [el.videoWidth, el.videoHeight];
   if (falhaDeMemoria) out.mem = 1;
+  // A TRAVA DE QUALIDADE: foto com o lado menor abaixo de 1000 px não é
+  // guardada em silêncio. Na primeira, a câmera reabre e a pose é repetida;
+  // se insistir, ela é guardada marcada (`Captura.baixa`) e a tela avisa.
+  if (Math.min(out.l, out.a) < LADO_MINIMO_DA_FOTO) {
+    if (!c || (c.baixas || 0) < 1) {
+      if (c) c.baixas = (c.baixas || 0) + 1;
+      throw Object.assign(new Error('baixa-resolucao'), { name: 'BaixaResolucao' });
+    }
+    out.baixa = 1;
+  }
   if (leve) out.leve = 1;
   if (original) {
     // a foto leva uma fração de segundo depois do toque, e o empurrão do dedo

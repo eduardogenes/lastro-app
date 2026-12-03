@@ -40,6 +40,11 @@ export function temCamera(): boolean {
  * aparelho não entrega aquele modo — e aí o app fica sem câmera por causa de
  * uma preferência. Ideal é preferência: ele chega o mais perto que conseguir.
  */
+/** O tamanho do quadro vivo, pedido de novo em TODA restrição (ver `fixaZoom`). */
+const TAMANHO = { width: { ideal: 1920 }, height: { ideal: 1440 } };
+/** Abaixo disto o quadro vivo não serve nem de reserva (o lado menor, em pixels). */
+export const LADO_MINIMO_DO_VIDEO = 960;
+
 const PEDIDO: MediaStreamConstraints = {
   audio: false,
   video: {
@@ -152,7 +157,11 @@ export async function fixaZoom(stream: MediaStream | null | undefined): Promise<
     if (!t || typeof t.getCapabilities !== 'function' || typeof t.applyConstraints !== 'function') return false;
     const z = (t.getCapabilities() as MediaTrackCapabilities & { zoom?: { min?: number; max?: number } }).zoom;
     if (!z || typeof z.min !== 'number' || typeof z.max !== 'number' || z.min > 1 || z.max < 1) return false;
-    await t.applyConstraints({ advanced: [{ zoom: 1 } as MediaTrackConstraintSet] });
+    // O TAMANHO VAI JUNTO (02/12/2026). `applyConstraints` troca TODAS as
+    // restrições da faixa: pedido só com o zoom, o Safari esqueceu os 1920×1440
+    // e escolheu o menor formato da câmera, 192×144 — a sessão inteira saiu
+    // com fotos de 144×192 no modo leve.
+    await t.applyConstraints(Object.assign({}, TAMANHO, { advanced: [{ zoom: 1 } as MediaTrackConstraintSet] }));
     return true;
   } catch (e) {
     return false;
@@ -196,6 +205,29 @@ export async function tiraFoto(stream: MediaStream | null | undefined, prazo?: n
   } catch (e) {
     return null;
   }
+}
+
+/** O tamanho que a câmera está entregando agora (o que ela DIZ), ou `null`. */
+export function tamanhoDoVideo(stream: MediaStream | null | undefined): { l: number; a: number } | null {
+  try {
+    const t = stream && typeof stream.getVideoTracks === 'function' ? stream.getVideoTracks()[0] : null;
+    const s = t && typeof t.getSettings === 'function' ? t.getSettings() : null;
+    return s && s.width && s.height ? { l: s.width, a: s.height } : null;
+  } catch (e) { return null; }
+}
+
+/**
+ * Confere que o quadro vivo veio no tamanho pedido e, se veio pequeno, pede de
+ * novo (só o tamanho). Devolve o tamanho final, para ficar gravado.
+ */
+export async function garanteTamanho(stream: MediaStream | null | undefined): Promise<{ l: number; a: number } | null> {
+  const antes = tamanhoDoVideo(stream);
+  if (!antes || Math.min(antes.l, antes.a) >= LADO_MINIMO_DO_VIDEO) return antes;
+  try {
+    const t = stream && stream.getVideoTracks()[0];
+    if (t && typeof t.applyConstraints === 'function') await t.applyConstraints(TAMANHO);
+  } catch (e) { /* fica como está; a trava da foto cuida */ }
+  return tamanhoDoVideo(stream);
 }
 
 /** O vídeo já tem quadro para capturar? Antes disso a captura sai preta. */

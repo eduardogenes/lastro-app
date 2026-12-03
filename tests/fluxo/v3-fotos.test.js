@@ -377,3 +377,32 @@ test('a câmera que caiu: na volta, o app diz em que foto foi, anota na sessão 
   assert.strictEqual(a.E("localStorage.getItem('lastro-camera-leve')"), null);
   a.fechar();
 });
+
+test('o zoom 1× é pedido JUNTO com o tamanho: sozinho, o Safari caía no menor formato (192×144)', async () => {
+  const a = await novaSessao(x => cameraFalsa(x, { faixaDeZoom: { min: 0.5, max: 10 }, zoom: 1 }));
+  await abreCamera(a);
+  const p = a.J('globalThis.__zoomPedidos')[0];
+  assert.ok(p && p.width && p.width.ideal === 1920 && p.height.ideal === 1440 && p.advanced[0].zoom === 1, JSON.stringify(p));
+  a.fechar();
+});
+
+test('trava de qualidade: imagem pequena demais não é guardada; a câmera reabre; se insistir, guarda marcada', async () => {
+  const a = await novaSessao();
+  await abreCamera(a);
+  await confereTudo(a);
+  a.clicar('[data-a="cam-ajustado"]');
+  await a.esperar();
+  a.E('globalThis.__quadro = [144, 192]');
+  a.clicar('[data-a="cam-disparo"]');
+  await a.esperar(300);
+  assert.ok(!fotoDeHoje(a), 'a de 144×192 não entrou');
+  assert.ok(a.texto('body').includes('pequena demais'));
+  await a.esperar(100);
+  a.clicar('[data-a="cam-disparo"]');
+  await a.esperar(300);
+  const f = fotoDeHoje(a);
+  assert.ok(f && f.cap.baixa === 1, 'na segunda, guardada e marcada');
+  assert.deepStrictEqual(f.cap.vid, [144, 192], 'com o tamanho do quadro vivo');
+  a.E('globalThis.__quadro = null');
+  a.fechar();
+});
