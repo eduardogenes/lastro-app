@@ -71,7 +71,8 @@ import {
   lapidesDoApagamento, uneLapides, uneDiasDeComida, DOCUMENTOS, valorDoDocumento, TETO, TETO_PEDIDOS, chaveDeCatalogo, chaveDeApelido
 } from './dominio/sincronia';
 import { NUVEM } from './infra/nuvem';
-import { academiaDeHoje, escolheAcademia, lerAcademia, lerMaquina, distanciaM, distanciaDita, resolveExercicio, referenciaDeCarga } from './dominio/academias';
+import { academiaDeHoje, academiaAqui, escolheAcademia, lerAcademia, lerMaquina, distanciaM, distanciaDita, precisaoDita, GPS_BOM_M, resolveExercicio, referenciaDeCarga, trocaIdDaAcademia } from './dominio/academias';
+import * as MAPA from './infra/mapa-aberto';
 import { propostasDa, propostaAberta, propostaNoHoje, idadeEmDias, naFila, semConfirmada, situacaoDaDecisao, programaMudouDesde, seloDaSituacao } from './dominio/caixa';
 import * as FOTO from './infra/fotos';
 import * as CORPO from './infra/corpo';
@@ -9085,7 +9086,7 @@ const FECHA_CAMADA = {
   comparar:  function () { CTX.fechaComparar(); },
   revisao:   function () { CTX.fechaRevisao(); },
   proposta:  function () { CTX.fechaProposta(); },
-  academias: function () { CTX.fechaAcademias(); },
+  academias: function () { CTX.voltaNasAcademias(); },
   evolucao:  function () { CTX.fechaEvolucao(); },
   medida:    function () { CTX.fechaMedida(); },
   medidas:   function () { CTX.fechaMedidas(); },
@@ -15235,14 +15236,14 @@ CTX.fechaAjustes = function () {
 // o treino abrir sem internet. Sem academia, tudo funciona como antes.
 const CHAVE_ACADEMIAS = 'lastro-academias';
 const ACAD = (function () {
-  try { const v = JSON.parse(localStorage.getItem(CHAVE_ACADEMIAS) || '{}'); return { maq: v.maq && typeof v.maq === 'object' ? v.maq : {}, fila: Array.isArray(v.fila) ? v.fila : [] }; }
-  catch (e) { return { maq: {}, fila: [] }; }
+  try { const v = JSON.parse(localStorage.getItem(CHAVE_ACADEMIAS) || '{}'); return { maq: v.maq && typeof v.maq === 'object' ? v.maq : {}, fila: Array.isArray(v.fila) ? v.fila : [], acads: Array.isArray(v.acads) ? v.acads : [] }; }
+  catch (e) { return { maq: {}, fila: [], acads: [] }; }
 })();
 function guardaAcad() { try { localStorage.setItem(CHAVE_ACADEMIAS, JSON.stringify(ACAD)); } catch (e) { /* sem espaço: segue em memória */ } }
 /** As máquinas da academia (cópia do aparelho), e relê do banco quando dá. */
 function maquinasDaAcademia(id) { return (ACAD.maq[id] || []).map(lerMaquina).filter(Boolean); }
 async function atualizaMaquinas(id) {
-  if (!id || desligado || !NUVEM.sessao()) return;
+  if (!id || String(id).indexOf('local-') === 0 || desligado || !NUVEM.sessao()) return;
   const r = await NUVEM.maquinasDa(id);
   if (r.ok && Array.isArray(r.v)) {
     // as cadastradas aqui que ainda não subiram continuam na lista
@@ -15318,12 +15319,26 @@ function trocaIdDeMaquina(tmp, real) {
   S.academias = p;
   Object.keys(ACAD.maq).forEach(function (ac) { (ACAD.maq[ac] || []).forEach(function (m) { if (m && m.id === tmp) m.id = real; }); });
 }
+/** A academia criada sem internet subiu: o id provisório vira o do banco em tudo. */
+function trocaIdDeAcademia(tmp, real) {
+  S.academias = trocaIdDaAcademia(S.academias, tmp, real);
+  if (ACAD.maq[tmp]) { ACAD.maq[real] = ACAD.maq[tmp].map(function (m) { return Object.assign({}, m, { academia: real }); }); delete ACAD.maq[tmp]; }
+  ACAD.fila = (ACAD.fila || []).map(function (f) { return f.academia === tmp ? Object.assign({}, f, { academia: real }) : f; });
+}
 let subindoMaquinas = false;
 async function sobeMaquinasDaFila() {
-  if (subindoMaquinas || desligado || !NUVEM.sessao() || !(ACAD.fila || []).length) return;
+  if (subindoMaquinas || desligado || !NUVEM.sessao() || !((ACAD.fila || []).length || (ACAD.acads || []).length)) return;
   subindoMaquinas = true;
   try {
+    for (const ac of (ACAD.acads || []).slice()) {
+      const r = await NUVEM.academiaCria({ nome: ac.nome, bairro: ac.bairro, cidade: ac.cidade, lat: ac.lat, lng: ac.lng });
+      if (!r.ok || typeof r.v !== 'string') break;
+      trocaIdDeAcademia(ac.tmp, r.v);
+      ACAD.acads = ACAD.acads.filter(function (x) { return x.tmp !== ac.tmp; });
+      guardaAcad();
+    }
     for (const it of ACAD.fila.slice()) {
+      if (String(it.academia).indexOf('local-') === 0) continue;   // a academia ainda não subiu
       const r = await NUVEM.maquinaCria(it.academia, it.equipamento, it.apelido, { exercicios: [it.ex] });
       if (!r.ok || typeof r.v !== 'string') break;     // sem rede ou recusa: tenta na próxima sincronia
       trocaIdDeMaquina(it.tmp, r.v);
@@ -15414,6 +15429,13 @@ CTX.abreAcademias = function () {
   entraNoDestino('academias'); render();
   if (explicado) CTX.pedeLocalizacao(true);
 };
+/** O voltar de dentro: do ajuste do ponto à criação, da criação à lista; da lista, fecha. */
+CTX.voltaNasAcademias = function () {
+  const v = view.academias; if (!v) return;
+  if (v.passo === 'ajustar') { CTX.fechaAjustePonto(); return; }
+  if (v.passo === 'criar') { v.passo = 'lista'; v.erro = null; render(); return; }
+  CTX.fechaAcademias();
+};
 CTX.fechaAcademias = function () { if (!view.academias) return; view.academias = null; render(); saiDoDestino('academias'); };
 /** Pede a localização (uma vez por toque). Negar não trava: a busca pelo nome segue. */
 CTX.pedeLocalizacao = function (silencioso) {
@@ -15426,6 +15448,7 @@ CTX.pedeLocalizacao = function (silencioso) {
     if (view.academias !== v) return;
     v.localizando = false;
     v.ponto = { lat: Math.round(pos.coords.latitude * 1e4) / 1e4, lng: Math.round(pos.coords.longitude * 1e4) / 1e4 };
+    v.precisao = Math.round(Number(pos.coords.accuracy) || 0) || null;
     const r = await NUVEM.academiasPerto(v.ponto.lat, v.ponto.lng);
     if (view.academias !== v) return;
     v.perto = r.ok ? (r.v || []) : [];
@@ -15465,15 +15488,26 @@ function itemDeAcademia(l, ponto) {
 }
 CTX.academiasV3 = function () {
   const v = view.academias; if (!v) return null;
-  const perto = (v.perto || []).map(function (l) { return itemDeAcademia(l, v.ponto); }).filter(Boolean);
+  // "Você está aqui?": a de perto a poucos metros vem grande, em um toque
+  const aquiL = v.perto ? academiaAqui(v.perto, v.precisao) : null;
+  const aqui = aquiL ? itemDeAcademia(aquiL, v.ponto) : null;
+  const perto = (v.perto || []).filter(function (l) { return l !== aquiL; }).map(function (l) { return itemDeAcademia(l, v.ponto); }).filter(Boolean);
   const achadas = (v.achadas || []).map(function (l) { return itemDeAcademia(l, v.ponto); }).filter(Boolean);
   let parecidas = [];
   if (v.criar && v.criar.lat != null) {
     parecidas = (v.perto || []).map(lerAcademia).filter(function (a) { return a && a.lat != null && distanciaM(v.criar, { lat: a.lat, lng: a.lng }) <= 1000; })
       .map(function (a) { return { id: a.id, n: a.nome, onde: distanciaDita(distanciaM(v.criar, { lat: a.lat, lng: a.lng })) + ' do alfinete' + (a.bairro ? ' · ' + a.bairro : '') }; });
   }
-  return { passo: v.passo, ponto: v.ponto, localizando: !!v.localizando, perto: v.perto ? perto : null, busca: v.busca, achadas: v.achadas ? achadas : null,
-           erro: v.erro, criar: v.criar, parecidas: parecidas, criando: !!v.criando };
+  const c = v.criar;
+  const voce = v.ponto ? { lat: v.ponto.lat, lng: v.ponto.lng, precisao: v.precisao || null } : null;
+  return { passo: v.passo, ponto: v.ponto, localizando: !!v.localizando, aqui: aqui, perto: v.perto ? perto : null, busca: v.busca, achadas: v.achadas ? achadas : null,
+           erro: v.erro, criar: c, parecidas: parecidas, criando: !!v.criando, voce: voce,
+           precisao: v.precisao ? precisaoDita(v.precisao) : null, gpsRuim: !!(v.precisao && v.precisao > GPS_BOM_M),
+           semRede: typeof navigator !== 'undefined' && navigator.onLine === false,
+           // o mapa aberto: a academia que ele já conhece ali (só se ainda não foi usada) e o endereço do alfinete
+           sugestao: c && !c.doMapa && v.doMapa && v.doMapa.length ? v.doMapa[0] : null,
+           endereco: v.endereco || null, distVoce: c && voce && !c.semPonto ? distanciaM(voce, c) : null,
+           lugares: v.lugares || null };
 };
 /** Escolher uma academia achada: entra na lista dela e vira a de hoje. */
 CTX.escolheAcademiaAchada = function (id, nome) {
@@ -15483,28 +15517,99 @@ CTX.escolheAcademiaAchada = function (id, nome) {
   atualizaMaquinas(id);
   toast('Treinando no ' + nome + ' hoje.');
 };
+/** O que o mapa aberto sabe do ponto: as academias com nome e o endereço. Sem rede, nada. */
+function consultaOMapa(v, soEndereco) {
+  const c = v.criar; if (!c || c.semPonto) return;
+  const lat = c.lat, lng = c.lng;
+  MAPA.enderecoDoPonto(lat, lng).then(function (e) {
+    if (view.academias !== v || !v.criar || v.criar.lat !== lat || v.criar.lng !== lng) return;
+    v.endereco = e.rua || null;
+    if (!v.criar.bairroDigitado && e.bairro) { v.criar.bairro = e.bairro; v.criar.bairroDoMapa = true; }
+    if (e.cidade) v.criar.cidade = e.cidade;
+    render();
+  });
+  if (soEndereco) return;
+  MAPA.academiasNoMapa(lat, lng).then(function (l) { if (view.academias !== v) return; v.doMapa = l; render(); });
+}
 CTX.comecaCriarAcademia = function () {
   const v = view.academias; if (!v) return;
   const p = v.ponto || { lat: -3.7319, lng: -38.5267 };
-  v.criar = { nome: v.busca.trim(), bairro: '', lat: p.lat, lng: p.lng, semPonto: !v.ponto };
-  v.passo = 'criar'; render();
+  v.criar = { nome: v.busca.trim(), bairro: '', cidade: '', lat: p.lat, lng: p.lng, semPonto: !v.ponto };
+  v.passo = 'criar'; v.erro = null; v.doMapa = null; v.endereco = null; render();
+  consultaOMapa(v);
 };
-CTX.campoDaAcademiaNova = function (k, val) { const v = view.academias; if (v && v.criar) v.criar[k] = val; };
+CTX.campoDaAcademiaNova = function (k, val) {
+  const v = view.academias; if (!v || !v.criar) return;
+  v.criar[k] = val;
+  if (k === 'bairro') { v.criar.bairroDigitado = true; v.criar.bairroDoMapa = false; }
+};
+/** "É essa": o nome, o ponto e o bairro da academia que o mapa aberto já conhece. */
+CTX.usaSugestaoDoMapa = function () {
+  const v = view.academias; if (!v || !v.criar || !v.doMapa || !v.doMapa.length) return;
+  const l = v.doMapa[0];
+  Object.assign(v.criar, { nome: l.nome, lat: l.lat, lng: l.lng, semPonto: false, doMapa: true });
+  if (l.bairro && !v.criar.bairroDigitado) { v.criar.bairro = l.bairro; v.criar.bairroDoMapa = true; }
+  if (l.cidade) v.criar.cidade = l.cidade;
+  v.endereco = l.rua || v.endereco;
+  render();
+  consultaOMapa(v, true);
+};
+let enderecoTimer = 0;
 CTX.moveAlfinete = function (lat, lng) {
   const v = view.academias; if (!v || !v.criar) return;
   v.criar.lat = lat; v.criar.lng = lng; v.criar.semPonto = false; render();
+  clearTimeout(enderecoTimer);
+  enderecoTimer = setTimeout(function () { consultaOMapa(v, true); }, 700);
 };
-CTX.criaAcademia = async function () {
+/** O ajuste do ponto em tela cheia (tocar no mapa da tela de criar). */
+CTX.abreAjustePonto = function () { const v = view.academias; if (!v || !v.criar) return; v.passo = 'ajustar'; v.lugares = null; render(); };
+CTX.fechaAjustePonto = function () { const v = view.academias; if (!v || !v.criar) return; v.passo = 'criar'; v.lugares = null; render(); };
+CTX.voltaParaOndeEstou = function () { const v = view.academias; if (!v || !v.ponto) return; CTX.moveAlfinete(v.ponto.lat, v.ponto.lng); };
+let lugaresTimer = 0;
+/** Para quem cadastra de casa: procurar o endereço e levar o alfinete até lá. */
+CTX.procuraEnderecoNoMapa = function (texto) {
+  const v = view.academias; if (!v) return;
+  clearTimeout(lugaresTimer);
+  const q = String(texto || '').trim();
+  if (q.length < 3) { v.lugares = null; render(); return; }
+  lugaresTimer = setTimeout(async function () {
+    const l = await MAPA.procuraEndereco(q, v.ponto || (v.criar && { lat: v.criar.lat, lng: v.criar.lng }));
+    if (view.academias !== v) return;
+    v.lugares = l; render();
+  }, 700);
+};
+CTX.escolheLugarDoMapa = function (i) {
+  const v = view.academias; if (!v || !v.lugares || !v.lugares[i]) return;
+  const l = v.lugares[i]; v.lugares = null;
+  CTX.moveAlfinete(l.lat, l.lng);
+};
+/**
+ * CRIAR: com conta. Sem internet, a academia nasce no aparelho com um id
+ * provisório, já vale como a de hoje, e sobe na próxima sincronia (o GPS
+ * funciona sem rede). `depois`: 'maquinas' abre o inventário em seguida.
+ */
+CTX.criaAcademia = async function (depois) {
   const v = view.academias; if (!v || !v.criar || v.criando) return;
   const nome = String(v.criar.nome || '').trim();
   if (nome.length < 2) { v.erro = 'Dê um nome à academia.'; render(); return; }
   if (!NUVEM.sessao()) { v.erro = 'Para criar academia, entre na sua conta (Ajustes).'; render(); return; }
+  const dados = { nome: nome, bairro: v.criar.bairro, cidade: v.criar.cidade || '', lat: v.criar.semPonto ? null : v.criar.lat, lng: v.criar.semPonto ? null : v.criar.lng };
+  const naoTemRede = typeof navigator !== 'undefined' && navigator.onLine === false;
   v.criando = true; v.erro = null; render();
-  const r = await NUVEM.academiaCria({ nome: nome, bairro: v.criar.bairro, lat: v.criar.semPonto ? null : v.criar.lat, lng: v.criar.semPonto ? null : v.criar.lng });
+  const r = naoTemRede ? { ok: false, erro: 'rede' } : await NUVEM.academiaCria(dados);
   if (view.academias !== v) return;
   v.criando = false;
-  if (!r.ok || typeof r.v !== 'string') { v.erro = r.ok ? 'Não deu para criar agora.' : r.erro === 'rede' ? 'Sem internet: criar academia precisa de conexão. Tente de novo quando voltar.' : r.msg; render(); return; }
-  CTX.escolheAcademiaAchada(r.v, nome);
+  let id = r.ok && typeof r.v === 'string' ? r.v : null;
+  if (!id && !r.ok && r.erro === 'rede') {
+    id = 'local-' + Date.now().toString(36);
+    ACAD.acads = (ACAD.acads || []).concat([Object.assign({ tmp: id }, dados)]);
+    ACAD.maq[id] = [];
+    guardaAcad();
+  }
+  if (!id) { v.erro = r.ok ? 'Não deu para criar agora.' : r.msg; render(); return; }
+  CTX.escolheAcademiaAchada(id, nome);
+  if (String(id).indexOf('local-') === 0) toast('Sem internet: ' + nome + ' fica no aparelho e já vale hoje. Sobe quando a conexão voltar.');
+  if (depois === 'maquinas') CTX.abreInventario();
 };
 
 // ---------- A CAIXA DE PROPOSTAS (H2/H3; protótipo FBzFae3KG6746yTThVMwzF) ----------

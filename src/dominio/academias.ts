@@ -217,3 +217,91 @@ export function lerAcademia(l: Record<string, unknown>): Academia | null {
     unida_em: typeof l.unida_em === 'string' ? l.unida_em : null
   };
 }
+
+// ---- O MAPA NA HORA EM QUE É USADO (revisão de 02/12/2026 do protótipo) ----
+// Quase sempre a pessoa está NA academia, no primeiro treino ali: o ponto é
+// onde ela está, e a academia que já existe a poucos metros vem em um toque.
+
+/** Precisão do GPS que ainda serve para marcar a entrada; acima disso, aviso. */
+export const GPS_BOM_M = 100;
+
+/** "±25 m". */
+export function precisaoDita(m: number): string {
+  return '±' + (m < 1000 ? Math.max(5, Math.round(m / 5) * 5) + ' m' : (Math.round(m / 100) / 10).toString().replace('.', ',') + ' km');
+}
+
+/**
+ * "Você está aqui?": a academia de perto (já na lista do banco, com
+ * `distancia_m`) mais próxima, se estiver a até ~80 m. Com GPS impreciso o
+ * raio cresce até a precisão, no máximo 150 m. A que fechou nunca vem.
+ */
+export function academiaAqui<T extends { distancia_m?: number | null; situacao?: string | null }>(perto: T[], precisaoM?: number | null): T | null {
+  const raio = Math.min(150, Math.max(80, precisaoM || 0));
+  const ok = (perto || []).filter(a => typeof a.distancia_m === 'number' && (a.distancia_m as number) <= raio && a.situacao !== 'fechou')
+    .sort((a, b) => (a.distancia_m as number) - (b.distancia_m as number));
+  return ok[0] || null;
+}
+
+export interface LugarDoMapa { nome: string; lat: number; lng: number; rua: string | null; bairro: string | null; cidade: string | null; distancia: number }
+
+const txt = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+
+/**
+ * As academias que o OpenStreetMap já conhece (resposta do Overpass para
+ * `leisure=fitness_centre`): só as com nome, da mais perto à mais longe, até
+ * `raioM` do ponto. Endereço e bairro quando a marcação tem.
+ */
+export function academiasDoMapa(resp: unknown, ponto: { lat: number; lng: number }, raioM = 150): LugarDoMapa[] {
+  const els = resp && typeof resp === 'object' && Array.isArray((resp as { elements?: unknown }).elements) ? (resp as { elements: Record<string, unknown>[] }).elements : [];
+  const out: LugarDoMapa[] = [];
+  els.forEach(e => {
+    const tags = (e && typeof e.tags === 'object' && e.tags) as Record<string, unknown> | null;
+    const c = (e && typeof e.center === 'object' && e.center) as Record<string, unknown> | null;
+    const lat = Number(e && e.lat != null ? e.lat : c && c.lat), lng = Number(e && e.lon != null ? e.lon : c && c.lon);
+    const nome = tags && txt(tags.name);
+    if (!nome || !isFinite(lat) || !isFinite(lng)) return;
+    const d = distanciaM(ponto, { lat, lng });
+    if (d > raioM) return;
+    const rua = tags && txt(tags['addr:street']);
+    const num = tags && txt(tags['addr:housenumber']);
+    out.push({ nome: nome.slice(0, 80), lat: Math.round(lat * 1e4) / 1e4, lng: Math.round(lng * 1e4) / 1e4, rua: rua ? (num ? rua + ', ' + num : rua) : null,
+               bairro: (tags && (txt(tags['addr:suburb']) || txt(tags['addr:neighbourhood']))) || null, cidade: (tags && txt(tags['addr:city'])) || null, distancia: d });
+  });
+  return out.sort((a, b) => a.distancia - b.distancia).slice(0, 5);
+}
+
+/** O endereço de um ponto (resposta do Nominatim `reverse`): rua e número, bairro, cidade. */
+export function enderecoDoMapa(resp: unknown): { rua: string | null; bairro: string | null; cidade: string | null } {
+  const a = resp && typeof resp === 'object' && (resp as { address?: unknown }).address;
+  const ad = (a && typeof a === 'object' ? a : {}) as Record<string, unknown>;
+  const rua = txt(ad.road) || txt(ad.pedestrian) || txt(ad.footway);
+  const num = txt(ad.house_number);
+  return {
+    rua: rua ? (num ? rua + ', ' + num : rua) : null,
+    bairro: txt(ad.suburb) || txt(ad.neighbourhood) || txt(ad.quarter) || txt(ad.city_district) || null,
+    cidade: txt(ad.city) || txt(ad.town) || txt(ad.village) || txt(ad.municipality) || null
+  };
+}
+
+/** Os lugares de uma busca de endereço (Nominatim `search`): nome curto e ponto. */
+export function lugaresDaBusca(resp: unknown): { n: string; lat: number; lng: number }[] {
+  if (!Array.isArray(resp)) return [];
+  return (resp as Record<string, unknown>[]).map(r => {
+    const lat = Number(r && r.lat), lng = Number(r && r.lon);
+    const nome = txt(r && r.display_name);
+    if (!nome || !isFinite(lat) || !isFinite(lng)) return null;
+    return { n: nome.split(',').slice(0, 3).join(',').slice(0, 90), lat: Math.round(lat * 1e4) / 1e4, lng: Math.round(lng * 1e4) / 1e4 };
+  }).filter(Boolean).slice(0, 5) as { n: string; lat: number; lng: number }[];
+}
+
+/**
+ * Troca o id provisório de uma academia criada sem internet pelo do banco,
+ * na parte pessoal: na lista dela, na escolha de hoje e nas escolhas de máquina.
+ */
+export function trocaIdDaAcademia(p: AcademiasDaPessoa | null | undefined, tmp: string, real: string): AcademiasDaPessoa {
+  const out: AcademiasDaPessoa = JSON.parse(JSON.stringify(p || {}));
+  if (out.minhas && out.minhas[tmp]) { out.minhas[real] = out.minhas[tmp]; delete out.minhas[tmp]; }
+  if (out.hoje && out.hoje.id === tmp) out.hoje.id = real;
+  if (out.escolhas && out.escolhas[tmp]) { out.escolhas[real] = out.escolhas[tmp]; delete out.escolhas[tmp]; }
+  return out;
+}

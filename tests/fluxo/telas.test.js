@@ -44,6 +44,10 @@ test('um artefato só, sem dependência de runtime', async () => {
     // na tela de criar academia; sem rede, o mapa fica vazio e criar segue. O
     // crédito exigido é um LINK para a página de direitos.
     .filter(function (u) { return !/^https:\/\/(tile\.openstreetmap\.org\/|www\.openstreetmap\.org\/copyright$)/.test(u); })
+    // O mapa aberto na tela de criar academia (revisão de 02/12): a academia
+    // que ele já conhece ali (Overpass) e o endereço do alfinete (Nominatim),
+    // uma consulta por gesto, nunca em segundo plano; sem rede, voltam vazios.
+    .filter(function (u) { return u !== 'https://overpass-api.de/api/interpreter' && u !== 'https://nominatim.openstreetmap.org/'; })
     .filter(nuvemDeDados);
   assert.deepStrictEqual(urls, [], 'nenhum endereço além da fonte e da nuvem');
   assert.ok(!/<script[^>]*\ssrc=/.test(HTML), 'nenhum script buscado à parte');

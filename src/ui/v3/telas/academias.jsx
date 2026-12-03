@@ -1,7 +1,8 @@
-// ACADEMIAS (Fase E; protótipo G8AiesYv58NPRhijxQza68, revisão de 02/12/2026):
-// a linha "no Porão Iconiq" do Hoje, a folha "Onde você treina hoje?" e a tela
-// "Sua academia" (explicar a localização, perto de mim, pelo nome, criar com o
-// alfinete no mapa). Dados: `ctx.academiaDeHojeV3`, `ctx.academiasDaPessoaV3`,
+// ACADEMIAS (Fase E; protótipo G8AiesYv58NPRhijxQza68, revisão "o mapa
+// pensado na hora em que é usado", 02/12/2026): a linha "no Porão Iconiq" do
+// Hoje, a folha "Onde você treina hoje?" e a tela "Sua academia" (explicar a
+// localização, "treinar aqui" na de perto, pelo nome, criar no ponto onde a
+// pessoa está, ajustar o ponto em tela cheia). Dados: `ctx.academiaDeHojeV3`, `ctx.academiasDaPessoaV3`,
 // `ctx.academiasV3`.
 
 import { useState } from 'preact/hooks';
@@ -41,7 +42,7 @@ export function FolhaAcademiaHoje({ ctx }) {
           <span class="ic">{ic.lista}</span><span class="t"><b>As máquinas do {a.n}</b><small>{a.maquinas ? a.maquinas + ' marcadas · confirme o que tem' : 'marque o que tem'}</small></span>{ic.dir}
         </button>}
         <button class="v3-acad-op add" data-a="acad-outra" onClick={() => { ctx.fechaFolha(); ctx.abreAcademias(); }}>
-          <span class="ic">{ic.lupa}</span><span class="t"><b>Outra academia</b><small>procurar ou cadastrar</small></span>{ic.dir}
+          <span class="ic">{ic.lupa}</span><span class="t"><b>Outra academia</b><small>a que você está, ou procurar pelo nome</small></span>{ic.dir}
         </button>
       </div>
     </Folha>
@@ -59,7 +60,12 @@ function ItemDeAcademia({ ctx, x }) {
   );
 }
 
-/** SUA ACADEMIA: explicar a localização (uma vez), achar por perto e pelo nome, criar. */
+/**
+ * SUA ACADEMIA (revisão "o mapa pensado na hora em que é usado"): quase sempre
+ * a pessoa está na porta ou dentro da academia, no primeiro treino ali. A de
+ * perto vem em um toque; criar marca o ponto onde ela está, sem mexer no mapa;
+ * o ajuste é em tela cheia; GPS ruim e falta de internet não travam o treino.
+ */
 export function AcademiasV3({ ctx }) {
   const inv = ctx.inventarioV3();
   if (inv) return <InventarioV3 ctx={ctx} inv={inv} />;
@@ -70,65 +76,131 @@ export function AcademiasV3({ ctx }) {
       <>
         <Cabecalho titulo="Sua academia" aoVoltar={ctx.fechaAcademias} />
         <div class="v3-pad">
-          <h2 class="v3-acad-h">Achar academias perto de você</h2>
-          <p class="v3-acad-p">O app usa a sua localização agora, uma vez, para mostrar as academias que já existem por perto e marcar o ponto de uma nova. Onde você está não é gravado nem enviado a ninguém; só o ponto da academia fica guardado.</p>
+          <h2 class="v3-acad-h">Em qual academia você está?</h2>
+          <p class="v3-acad-p">Com a sua localização, o app acha a academia em que você está em um toque, e marca o ponto de uma nova sem você mexer no mapa. Onde você está não é gravado nem enviado a ninguém; só o ponto da academia fica guardado.</p>
           <Acoes><Botao data-a="acad-localizar" onClick={() => ctx.pedeLocalizacao(false)}>{ic.pin} Usar minha localização</Botao></Acoes>
           <div class="v3-saidas"><Saida data-a="acad-so-nome" onClick={ctx.pedeLocalizacaoNao}>Procurar só pelo nome</Saida></div>
         </div>
       </>
     );
   }
-  if (v.passo === 'criar') {
-    const c = v.criar;
-    return (
-      <>
-        <Cabecalho titulo="Nova academia" aoVoltar={ctx.fechaAcademias} />
-        <div class="v3-pad">
-          <label class="v3-rotulo" for="acad-nome">Nome</label>
-          <input id="acad-nome" class="v3-campo" value={c.nome} autocomplete="off" maxLength={80} onInput={ev => ctx.campoDaAcademiaNova('nome', ev.currentTarget.value)} />
-          <div class="v3-acad-mapa-w">
-            <MapaDaAcademia lat={c.lat} lng={c.lng} aoMover={ctx.moveAlfinete} />
-          </div>
-          <p class="v3-acad-p">{c.semPonto ? 'Sem a sua localização, o mapa abre no centro da cidade. Arraste até a entrada da academia.' : 'O alfinete começa onde você está. Arraste o mapa para pôr no ponto exato da entrada.'}</p>
-          <label class="v3-rotulo" for="acad-bairro">Bairro (opcional)</label>
-          <input id="acad-bairro" class="v3-campo" value={c.bairro} autocomplete="off" maxLength={60} onInput={ev => ctx.campoDaAcademiaNova('bairro', ev.currentTarget.value)} />
-          {v.parecidas.length > 0 && <>
-            <Caixa tom="atencao" titulo="Parece com uma que já existe" nota="Se for a mesma, use essa: as máquinas já estão lá." />
-            <div class="v3-acad-lst">{v.parecidas.map(x => <ItemDeAcademia key={x.id} ctx={ctx} x={x} />)}</div>
-          </>}
-          {v.erro && <p class="v3-msg-e">{ic.atencao}<span>{v.erro}</span></p>}
-          <p class="v3-acad-p">Ao criar, ela aparece para quem procurar, marcada como nova. Quem cadastrou não aparece.</p>
-          <Acoes><Botao data-a="acad-cria" espera={v.criando} onClick={ctx.criaAcademia}>{v.criando ? 'Criando…' : 'Criar a academia'}</Botao></Acoes>
-        </div>
-      </>
-    );
-  }
+  if (v.passo === 'ajustar') return <AjustaPonto ctx={ctx} v={v} />;
+  if (v.passo === 'criar') return <CriaAcademia ctx={ctx} v={v} />;
+  const busca = v.busca.trim();
   return (
     <>
-      <Cabecalho titulo="Sua academia" aoVoltar={ctx.fechaAcademias} />
+      <Cabecalho titulo={v.aqui ? 'Onde você está' : 'Sua academia'} aoVoltar={ctx.fechaAcademias} />
       <div class="v3-pad">
-        <p class="v3-acad-p">Em qual academia você treina? Ela guarda as máquinas e a carga de cada uma.</p>
-        <label class="v3-acad-busca">{ic.lupa}<input id="acad-busca" class="v3-campo" value={v.busca} placeholder="Nome da academia" aria-label="Nome da academia"
-                                                  autocomplete="off" onInput={ev => ctx.buscaAcademia(ev.currentTarget.value)} /></label>
+        {v.aqui && (
+          <div class="v3-acad-aqui">
+            <span class="q">{ic.pin}{v.aqui.onde.split(' · ')[0]} de você agora</span>
+            <h2>{v.aqui.n}</h2>
+            <small>{[v.aqui.onde.split(' · ').slice(1).join(' · '), v.aqui.maquinas != null ? (v.aqui.maquinas === 1 ? '1 máquina' : v.aqui.maquinas + ' máquinas') : null].filter(Boolean).join(' · ')}
+              {v.aqui.nova && <span class="v3-acad-selo">nova</span>}</small>
+            <Acoes><Botao data-a="acad-aqui" onClick={() => ctx.escolheAcademiaAchada(v.aqui.id, v.aqui.n)}>Treinar aqui</Botao></Acoes>
+          </div>
+        )}
+        {!v.aqui && <p class="v3-acad-p">Em qual academia você treina? Ela guarda as máquinas e a carga de cada uma.</p>}
+        {v.localizando && <p class="v3-acad-p">Procurando academias perto de você…</p>}
         {v.erro && <p class="v3-msg-e">{ic.atencao}<span>{v.erro}</span></p>}
       </div>
-      {v.localizando && <div class="v3-pad"><p class="v3-acad-p">Procurando academias por perto…</p></div>}
-      {v.perto && <Secao titulo="Perto de você">
+      {v.perto && (v.perto.length > 0 || !v.aqui) && <Secao titulo={v.aqui ? 'Outras perto' : 'Perto de você'}>
         {v.perto.length ? <div class="v3-acad-lst">{v.perto.map(x => <ItemDeAcademia key={x.id} ctx={ctx} x={x} />)}</div>
           : <p class="v3-acad-p">Nenhuma academia cadastrada num raio de 5 km.</p>}
       </Secao>}
-      {v.achadas && v.busca.trim().length >= 2 && <Secao titulo={'Pelo nome “' + v.busca.trim() + '”'}>
+      <div class="v3-pad">
+        <label class="v3-acad-busca">{ic.lupa}<input id="acad-busca" class="v3-campo" value={v.busca} placeholder="Procurar pelo nome" aria-label="Procurar academia pelo nome"
+                                                  autocomplete="off" onInput={ev => ctx.buscaAcademia(ev.currentTarget.value)} /></label>
+      </div>
+      {v.achadas && busca.length >= 2 && <Secao titulo={'Pelo nome “' + busca + '”'}>
         {v.achadas.length ? <div class="v3-acad-lst">{v.achadas.map(x => <ItemDeAcademia key={x.id} ctx={ctx} x={x} />)}</div>
           : <p class="v3-acad-p">Nenhuma com esse nome.</p>}
       </Secao>}
       <div class="v3-pad">
-        <p class="v3-acad-p">Não achou? Confira as de perto antes, para não criar uma que já existe.</p>
         <button class="v3-acad-op add" data-a="acad-cadastrar" onClick={ctx.comecaCriarAcademia}>
-          <span class="ic">{ic.mais}</span><span class="t"><b>{v.busca.trim() ? 'Cadastrar “' + v.busca.trim() + '”' : 'Cadastrar uma academia'}</b><small>ela aparece para todos, marcada como nova</small></span>{ic.dir}
+          <span class="ic">{ic.mais}</span>
+          <span class="t"><b>{busca ? 'Cadastrar “' + busca + '”' : v.ponto ? 'Estou numa que não está aqui' : 'Cadastrar uma academia'}</b>
+            <small>{v.ponto ? 'no ponto onde você está · aparece para todos, como nova' : 'ela aparece para todos, marcada como nova'}</small></span>{ic.dir}
         </button>
       </div>
       <div class="v3-fim-curto" />
     </>
+  );
+}
+
+/** CRIAR: o ponto é onde ela está (o mapa é só prévia); o mapa aberto sugere nome e bairro. */
+function CriaAcademia({ ctx, v }) {
+  const c = v.criar;
+  const sug = v.sugestao;
+  return (
+    <>
+      <Cabecalho titulo="Nova academia" aoVoltar={ctx.voltaNasAcademias} />
+      <div class="v3-pad">
+        {sug && (
+          <div class="v3-acad-sug">
+            <span class="ic">{ic.pin}</span>
+            <span class="t"><b>{sug.nome}</b><small>academia no OpenStreetMap, {sug.distancia < 15 ? 'aqui' : 'a ' + sug.distancia + ' m'}{sug.rua ? ' · ' + sug.rua : ''}</small></span>
+            <Botao data-a="acad-usa-mapa" onClick={ctx.usaSugestaoDoMapa}>{ic.ok} É essa: usar nome e ponto</Botao>
+          </div>
+        )}
+        <label class="v3-rotulo" for="acad-nome">{sug ? 'Ou escreva o nome' : 'Nome'}</label>
+        <input id="acad-nome" class="v3-campo" value={c.nome} placeholder="Como está na fachada" autocomplete="off" maxLength={80}
+               onInput={ev => ctx.campoDaAcademiaNova('nome', ev.currentTarget.value)} />
+        <div class="v3-acad-mapa-w">
+          {v.semRede
+            ? <div class="v3-mapa semrede" style="height:150px"><span>mapa sem internet</span></div>
+            : <MapaDaAcademia lat={c.lat} lng={c.lng} alto={150} voce={v.voce} estatico aoTocar={ctx.abreAjustePonto}
+                              rotulo="Prévia do ponto da academia. Tocar para ajustar o ponto." />}
+        </div>
+        {c.semPonto
+          ? <p class="v3-acad-gps">{ic.mira}<span>Sem a sua localização: toque no mapa e ponha o alfinete na entrada, ou procure o endereço.</span></p>
+          : c.doMapa
+            ? <p class="v3-acad-gps">{ic.mira}<span>O ponto do OpenStreetMap{v.endereco ? <small> · {v.endereco}</small> : null}</span></p>
+            : v.gpsRuim && v.distVoce != null && v.distVoce < 15
+              ? <Caixa tom="atencao" titulo={'GPS impreciso aqui dentro (' + v.precisao + ')'}
+                       nota="Comum em subsolo. Toque no mapa e ponha o alfinete na entrada, ou crie assim mesmo: quem treina aqui pode acertar o ponto depois." />
+              : <p class="v3-acad-gps">{ic.mira}<span>{v.distVoce != null && v.distVoce < 15 ? 'Marcado onde você está agora' : 'O ponto que você marcou'}
+                  <small>{v.distVoce != null && v.distVoce < 15 && v.precisao ? ' · GPS ' + v.precisao : v.endereco ? ' · ' + v.endereco : ''}</small></span></p>}
+        {v.semRede && <p class="v3-acad-p">Sem internet agora: o GPS funciona igual. A academia fica no aparelho, você já treina nela, e ela sobe sozinha quando a conexão voltar.</p>}
+        <label class="v3-rotulo" for="acad-bairro">Bairro {c.bairroDoMapa ? <span class="v3-acad-tag">veio do mapa · pode mudar</span> : '(opcional)'}</label>
+        <input id="acad-bairro" class="v3-campo" value={c.bairro} placeholder="Ex.: Aldeota" autocomplete="off" maxLength={60}
+               onInput={ev => ctx.campoDaAcademiaNova('bairro', ev.currentTarget.value)} />
+        {v.parecidas.length > 0 && <>
+          <Caixa tom="atencao" titulo="Parece com uma que já existe" nota="Se for a mesma, use essa: as máquinas já estão lá." />
+          <div class="v3-acad-lst">{v.parecidas.map(x => <ItemDeAcademia key={x.id} ctx={ctx} x={x} />)}</div>
+        </>}
+        {v.erro && <p class="v3-msg-e">{ic.atencao}<span>{v.erro}</span></p>}
+        <p class="v3-acad-p">Ao criar, ela aparece para quem procurar, marcada como nova. Quem cadastrou não aparece.</p>
+        <Acoes><Botao data-a="acad-cria" espera={v.criando} onClick={() => ctx.criaAcademia()}>{v.criando ? 'Criando…' : 'Criar e treinar aqui'}</Botao></Acoes>
+        <div class="v3-saidas"><Saida data-a="acad-cria-maquinas" onClick={() => ctx.criaAcademia('maquinas')}>Criar e marcar as máquinas antes</Saida></div>
+      </div>
+    </>
+  );
+}
+
+/** AJUSTAR O PONTO, em tela cheia: alfinete fixo no centro, ela em azul, endereço embaixo. */
+function AjustaPonto({ ctx, v }) {
+  const c = v.criar;
+  return (
+    <div class="v3-acad-cheio">
+      <MapaDaAcademia lat={c.lat} lng={c.lng} aoMover={ctx.moveAlfinete} voce={v.voce} cheio aoOndeEstou={v.ponto ? ctx.voltaParaOndeEstou : null}
+                      rotulo="Mapa com o alfinete no ponto da academia. Arraste o mapa para pôr o alfinete na entrada." />
+      <div class="v3-acad-cheio-topo">
+        <button class="v3-acad-redondo" aria-label="Voltar" data-a="acad-ajuste-volta" onClick={ctx.fechaAjustePonto}>{ic.volta}</button>
+        <label class="v3-acad-busca">{ic.lupa}<input id="acad-endereco" class="v3-campo" placeholder="Endereço ou ponto de referência" aria-label="Procurar endereço"
+                                                  autocomplete="off" onInput={ev => ctx.procuraEnderecoNoMapa(ev.currentTarget.value)} /></label>
+        {v.lugares && <div class="v3-acad-lugares">
+          {v.lugares.length ? v.lugares.map((l, i) => <button key={i} data-a={'acad-lugar-' + i} onClick={() => ctx.escolheLugarDoMapa(i)}>{l.n}</button>)
+            : <p>Nada com esse endereço.</p>}
+        </div>}
+      </div>
+      <div class="v3-acad-cheio-pe">
+        <p class="v3-acad-rua">{v.endereco || 'Arraste o mapa até o alfinete ficar na entrada'}
+          {v.distVoce != null && <small>{v.distVoce < 15 ? 'o alfinete está onde você está' : 'o alfinete está ' + (v.distVoce < 1000 ? 'a ' + v.distVoce + ' m' : 'a ' + String(Math.round(v.distVoce / 100) / 10).replace('.', ',') + ' km') + ' de você'}</small>}</p>
+        <p class="v3-acad-p">Arraste o mapa até o alfinete ficar na entrada. Não está na academia agora? Procure o endereço lá em cima.</p>
+        <Acoes><Botao data-a="acad-usa-ponto" onClick={ctx.fechaAjustePonto}>Usar este ponto</Botao></Acoes>
+      </div>
+    </div>
   );
 }
 

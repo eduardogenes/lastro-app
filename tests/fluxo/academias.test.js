@@ -139,3 +139,61 @@ test('inventário: lista as máquinas da academia e lembra o que ela marcou', as
   assert.strictEqual(j.confirmadas, 1);
   a.fechar();
 });
+
+test('chegando: a academia a poucos metros vem em destaque, e o voltar anda um passo', async () => {
+  const a = await app();
+  a.E("localStorage.setItem('lastro-local-explicado', '1')");
+  a.v('ctx.abreAcademias');
+  a.E(`view.academias.ponto = { lat: -3.7319, lng: -38.5 }; view.academias.precisao = 20;
+    view.academias.perto = [
+      { id: 'longe', nome: 'Porão Iconiq · Meireles', lat: -3.72, lng: -38.49, situacao: 'aberta', nova: false, distancia_m: 1800, maquinas: 51 },
+      { id: 'aqui', nome: 'Porão Iconiq Aldeota', bairro: 'Aldeota', lat: -3.7320, lng: -38.5, situacao: 'aberta', nova: false, distancia_m: 30, maquinas: 23 }];`);
+  const v = a.vJ('ctx.academiasV3');
+  assert.strictEqual(v.aqui.id, 'aqui', 'a de 30 m é "você está aqui"');
+  assert.deepStrictEqual(v.perto.map(x => x.id), ['longe'], 'as outras, sem repetir a de cima');
+  a.v('ctx.comecaCriarAcademia');
+  const c = a.vJ('ctx.academiasV3');
+  assert.ok(c.criar.lat === -3.7319 && !c.criar.semPonto && c.distVoce === 0, 'o ponto é onde ela está');
+  a.v('ctx.abreAjustePonto');
+  assert.strictEqual(a.vJ('ctx.academiasV3').passo, 'ajustar');
+  a.v('ctx.voltaNasAcademias');
+  assert.strictEqual(a.vJ('ctx.academiasV3').passo, 'criar', 'do ajuste volta à criação');
+  a.v('ctx.voltaNasAcademias');
+  assert.strictEqual(a.vJ('ctx.academiasV3').passo, 'lista', 'da criação volta à lista');
+  a.v('ctx.voltaNasAcademias');
+  assert.strictEqual(a.J('view.academias'), null);
+  a.fechar();
+});
+
+test('o mapa aberto sugere nome, ponto e bairro; usar a sugestão preenche', async () => {
+  const a = await app();
+  a.E("localStorage.setItem('lastro-local-explicado', '1')");
+  a.v('ctx.abreAcademias');
+  a.E("view.academias.ponto = { lat: -3.7319, lng: -38.5 }");
+  a.v('ctx.comecaCriarAcademia');
+  a.E("view.academias.doMapa = [{ nome: 'Porão Iconiq Aldeota', lat: -3.732, lng: -38.5001, rua: 'Avenida Dom Luís, 300', bairro: 'Aldeota', cidade: 'Fortaleza', distancia: 12 }]");
+  assert.strictEqual(a.vJ('ctx.academiasV3').sugestao.nome, 'Porão Iconiq Aldeota');
+  a.v('ctx.usaSugestaoDoMapa');
+  const v = a.vJ('ctx.academiasV3');
+  assert.ok(v.criar.nome === 'Porão Iconiq Aldeota' && v.criar.lat === -3.732 && v.criar.bairro === 'Aldeota' && v.criar.doMapa);
+  assert.strictEqual(v.sugestao, null, 'usada, a sugestão sai');
+  a.fechar();
+});
+
+test('sem internet: a academia nasce no aparelho, vale hoje e troca de id ao subir', async () => {
+  const a = await app();
+  a.E("localStorage.setItem('lastro-local-explicado', '1'); NUVEM.sessao = function () { return { u: 'x' }; }; Object.defineProperty(navigator, 'onLine', { configurable: true, get: function () { return false; } });");
+  a.v('ctx.abreAcademias');
+  a.E("view.academias.ponto = { lat: -3.7319, lng: -38.5 }");
+  a.v('ctx.comecaCriarAcademia');
+  a.v('ctx.campoDaAcademiaNova', 'nome', 'Porão Aldeota');
+  await a.v('ctx.criaAcademia');
+  const h = a.vJ('ctx.academiaDeHojeV3');
+  assert.ok(h.k === 'academia' && /^local-/.test(h.id) && h.n === 'Porão Aldeota', 'já vale como a de hoje');
+  assert.strictEqual(a.J('ACAD.acads').length, 1, 'na fila para subir');
+  a.E(`ACAD.fila = [{ tmp: 'local-m', academia: '${h.id}', equipamento: 'smith', apelido: 'Smith', ex: 'x' }]`);
+  a.E(`trocaIdDeAcademia('${h.id}', 'uuid-acad')`);
+  assert.strictEqual(a.vJ('ctx.academiaDeHojeV3').id, 'uuid-acad');
+  assert.strictEqual(a.J('ACAD.fila')[0].academia, 'uuid-acad', 'a máquina cadastrada nela segue junto');
+  a.fechar();
+});

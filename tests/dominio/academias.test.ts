@@ -2,7 +2,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert';
 import {
-  academiaDeHoje, escolheAcademia, cargaDaMaquina, distanciaDita, distanciaM, lerAcademia, lerMaquina, maquinasQueServem, referenciaDeCarga,
+  academiaAqui, academiaDeHoje, academiasDoMapa, enderecoDoMapa, escolheAcademia, lugaresDaBusca, precisaoDita, trocaIdDaAcademia, cargaDaMaquina, distanciaDita, distanciaM, lerAcademia, lerMaquina, maquinasQueServem, referenciaDeCarga,
   resolveExercicio, resolveId, type Maquina, type Modelo
 } from '../../src/dominio/academias';
 
@@ -86,4 +86,42 @@ test('a academia de hoje: a escolhida hoje, senão a última sugerida; "em casa"
   assert.strictEqual((academiaDeHoje(casa, '2026-12-03') as { id: string }).id, 'porao');
   const deNovo = escolheAcademia(p, { id: 'porao', n: 'Porão Iconiq' }, '2026-12-01', 3500);
   assert.strictEqual(deNovo.minhas!.porao.vezes, 2, 'escolher de novo no mesmo dia não conta outra visita');
+});
+
+test('"você está aqui?": a mais perto até ~80 m; GPS ruim alarga até 150 m; a que fechou não vem', () => {
+  const perto = [{ id: 'b', distancia_m: 60 }, { id: 'a', distancia_m: 30 }, { id: 'c', distancia_m: 120 }];
+  assert.strictEqual(academiaAqui(perto, 20)!.id, 'a');
+  assert.strictEqual(academiaAqui([{ id: 'c', distancia_m: 120 }], 20), null, 'longe demais com GPS bom');
+  assert.strictEqual(academiaAqui([{ id: 'c', distancia_m: 120 }], 180)!.id, 'c', 'GPS ruim: raio maior');
+  assert.strictEqual(academiaAqui([{ id: 'x', distancia_m: 10, situacao: 'fechou' }], 20), null);
+  assert.strictEqual(precisaoDita(23), '±25 m');
+  assert.strictEqual(precisaoDita(1840), '±1,8 km');
+});
+
+test('o mapa aberto: academias com nome e perto, o endereço e a busca', () => {
+  const ponto = { lat: -3.7319, lng: -38.5000 };
+  const resp = { elements: [
+    { type: 'node', lat: -3.7320, lon: -38.5001, tags: { name: 'Porão Iconiq Aldeota', 'addr:street': 'Avenida Dom Luís', 'addr:housenumber': '300' } },
+    { type: 'way', center: { lat: -3.7330, lon: -38.5000 }, tags: { name: 'Smart Fit' } },
+    { type: 'node', lat: -3.7319, lon: -38.5000, tags: {} },
+    { type: 'node', lat: -3.7500, lon: -38.5000, tags: { name: 'Longe' } }
+  ] };
+  const l = academiasDoMapa(resp, ponto);
+  assert.deepStrictEqual(l.map(x => x.nome), ['Porão Iconiq Aldeota', 'Smart Fit'], 'sem nome e longe ficam de fora; a mais perto primeiro');
+  assert.strictEqual(l[0].rua, 'Avenida Dom Luís, 300');
+  assert.deepStrictEqual(academiasDoMapa(null, ponto), []);
+  assert.deepStrictEqual(enderecoDoMapa({ address: { road: 'Avenida Dom Luís', house_number: '300', suburb: 'Aldeota', city: 'Fortaleza' } }),
+    { rua: 'Avenida Dom Luís, 300', bairro: 'Aldeota', cidade: 'Fortaleza' });
+  assert.deepStrictEqual(enderecoDoMapa({}), { rua: null, bairro: null, cidade: null });
+  const b = lugaresDaBusca([{ display_name: 'Avenida Dom Luís, Aldeota, Fortaleza, Ceará, Brasil', lat: '-3.73201', lon: '-38.49999' }, { display_name: 'x' }]);
+  assert.deepStrictEqual(b, [{ n: 'Avenida Dom Luís, Aldeota, Fortaleza', lat: -3.732, lng: -38.5 }]);
+});
+
+test('academia criada sem internet: o id provisório vira o do banco na parte pessoal', () => {
+  let p = escolheAcademia(null, { id: 'local-a1', n: 'Porão Aldeota' }, '2026-12-02', 1000);
+  p.escolhas = { 'local-a1': { supino: 'local-m1' } };
+  p = trocaIdDaAcademia(p, 'local-a1', 'uuid-a');
+  assert.ok(p.minhas!['uuid-a'] && !p.minhas!['local-a1']);
+  assert.strictEqual(p.hoje!.id, 'uuid-a');
+  assert.strictEqual(p.escolhas!['uuid-a'].supino, 'local-m1');
 });
