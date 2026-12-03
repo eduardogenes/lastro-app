@@ -13509,9 +13509,27 @@ CTX.fotoDaSessaoV3 = function (id) {
   const p = posesComFoto(v.d).filter(function (x) { return x.id === id; })[0];
   if (!p || !f) return null;
   const fora = f.cap && Array.isArray(f.cap.fora) && f.cap.fora.length;
-  return Object.assign({}, p, { hora: f.v > 1577836800000 ? horaHHMM(f.v) : '', fora: !!fora });
+  return Object.assign({}, p, { hora: f.v > 1577836800000 ? horaHHMM(f.v) : '', fora: !!fora,
+    itensFora: ITENS_FORA.map(function (k) { return { k: k, on: !!(f.cap && Array.isArray(f.cap.fora) && f.cap.fora.indexOf(k) >= 0) }; }),
+    revista: !!f.foraM });
 };
 /** "Esta foto é de qual pose?": todas as poses, com a foto de cada uma. */
+/** O "fora do padrão" de uma foto, revisto à mão depois (02/12/2026): marcar ou desmarcar cada item. */
+const ITENS_FORA = ['nivel', 'altura', 'distancia', 'tremida'];
+CTX.marcaForaDaFoto = async function (id, item) {
+  const v = view.protocolo; if (!v || ITENS_FORA.indexOf(item) < 0) return;
+  const ses = sessaoDe(S.protocolo.sessoes, v.d);
+  const f = ses && ses.fotos[id]; if (!f) return;
+  const cap = Object.assign({}, f.cap || {});
+  const fora = (cap.fora || []).slice();
+  const i = fora.indexOf(item);
+  if (i >= 0) fora.splice(i, 1); else fora.push(item);
+  if (fora.length) cap.fora = ITENS_FORA.filter(function (x) { return fora.indexOf(x) >= 0; }); else delete cap.fora;
+  ses.fotos = Object.assign({}, ses.fotos);
+  ses.fotos[id] = Object.assign({}, f, { cap: cap, foraM: Date.now() });
+  ses.m = Date.now();
+  await save(); render();
+};
 CTX.qualPoseV3 = function (id) {
   const v = view.protocolo; if (!v) return null;
   return posesComFoto(v.d).map(function (p) { return Object.assign({}, p, { atual: p.id === id }); });

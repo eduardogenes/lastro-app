@@ -12,6 +12,7 @@ const QUEM = [
   { k: 'novo', icone: ic.um, t: 'Alguém que nunca fez', a: 'O app explica em três passos, na tela, para ela.' },
   { k: 'sozinho', icone: ic.tripe, t: 'Eu, sozinho', a: 'Celular apoiado, contagem e voz. Sem tocar na tela.' }
 ];
+const NOME_FORA = { nivel: 'nível', altura: 'altura', distancia: 'distância', tremida: 'tremida' };
 const MUDA = [
   { k: 'lugar', igual: 'mesmo lugar', outro: 'outro lugar' },
   { k: 'luz', igual: 'mesma luz', outro: 'outra luz' },
@@ -256,6 +257,16 @@ export function FolhaFotoDaSessao({ ctx, f }) {
   return (
     <Folha titulo={x.i + '. ' + x.n} sub={(x.hora ? 'hoje às ' + x.hora.replace(':', 'h') : '') + (x.fora ? ' · fora do padrão' : '')} aoFechar={() => ctx.fechaFolha()}>
       <div class="v3-foto-grande"><Foto url={x.url} enq={x.enq} alt={x.n} vazio="buscando…" /></div>
+      <div class="v3-fora-rev">
+        <b>Fora do padrão?</b><small>{x.revista ? 'revisto por você' : 'olhe a foto e marque o que não ficou certo'}</small>
+        <div class="v3-cond">
+          {x.itensFora.map(i => (
+            <button key={i.k} aria-pressed={i.on ? 'true' : 'false'} data-a={'fora-' + i.k} onClick={() => ctx.marcaForaDaFoto(f.id, i.k)}>
+              {i.on ? ic.x : ic.ok}{NOME_FORA[i.k] + (i.on ? ': fora' : ': ok')}
+            </button>
+          ))}
+        </div>
+      </div>
       <Acoes><Botao data-a="foto-trocar" onClick={() => { ctx.fechaFolha(); ctx.abreFolha({ k: 'qualPose', id: f.id }); }}>{ic.troca} Trocar de posição</Botao></Acoes>
       <Acoes><Botao tipo="contorno" cheio data-a="foto-refazer" onClick={() => { ctx.fechaFolha(); ctx.refazPoseDaSessao(f.id); }}>{ic.camera} Refazer esta pose</Botao></Acoes>
       <Saida data-a="foto-apagar" onClick={() => { ctx.fechaFolha(); ctx.apagaFotoDoCorpo(f.id); }}>Apagar (vai para a lixeira)</Saida>

@@ -755,3 +755,6 @@
 .v3-voz-chk { display: grid; gap: 6px; margin-top: var(--e-3); }
 .v3-voz-chk p { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: var(--r-caixa); background: var(--superficie-quieta); font: 500 14px/1.4 var(--f-texto); color: var(--texto); }
 .v3-voz-chk b { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--superficie); font: 800 12px/1 var(--f-titulo); }
+.v3-fora-rev { display: grid; gap: 4px; margin-top: var(--e-3); }
+.v3-fora-rev b { font: var(--t-secao); }
+.v3-fora-rev small { font: 500 13px/1.35 var(--f-texto); color: var(--texto-2); }

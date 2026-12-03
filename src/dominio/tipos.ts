@@ -404,6 +404,12 @@ export interface FotoRef {
    */
   cap?: Captura;
   /**
+   * Quando a pessoa revisou à mão o "fora do padrão" desta foto (02/12/2026):
+   * ela olha a foto depois e diz o que estava ou não certo. É o carimbo que a
+   * fusão usa para levar a revisão ao outro aparelho, sem mudar a versão.
+   */
+  foraM?: number;
+  /**
    * O ORIGINAL da foto, quando a câmera do app tirou uma foto de verdade
    * (`takePhoto`, desde 04/11): o JPEG como o iPhone entregou, na resolução
    * cheia do sensor, sem recomprimir. Mora num arquivo à parte, com a versão

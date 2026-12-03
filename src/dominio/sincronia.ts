@@ -416,8 +416,17 @@ function uneSessoesDeFoto(
         // a mesma foto, restaurada da lixeira de um lado: a restauração vence
         if (ref.v === atual.v && (ref.r || 0) > (atual.r || 0)) { alvo.fotos[pose] = ref; return; }
         // mesma foto dos dois lados: desempata o ajuste
-        if (ref.v === atual.v && carimboDoAjuste(ref) > carimboDoAjuste(atual)) {
-          alvo.fotos[pose] = ref;
+        if (ref.v === atual.v) {
+          let fica = atual;
+          if (carimboDoAjuste(ref) > carimboDoAjuste(atual)) fica = ref;
+          // a revisão do "fora do padrão" anda sozinha, pelo carimbo dela
+          const outra = fica === ref ? atual : ref;
+          if ((outra.foraM || 0) > (fica.foraM || 0)) {
+            const cap: NonNullable<FotoRef['cap']> = Object.assign({}, fica.cap || {}) as NonNullable<FotoRef['cap']>;
+            if (outra.cap && Array.isArray(outra.cap.fora) && outra.cap.fora.length) cap.fora = outra.cap.fora.slice(); else delete cap.fora;
+            fica = Object.assign({}, fica, { cap: cap, foraM: outra.foraM });
+          }
+          alvo.fotos[pose] = fica;
         }
       });
     });
