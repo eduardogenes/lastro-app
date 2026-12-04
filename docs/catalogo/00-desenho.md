@@ -78,6 +78,8 @@ Ninguém vê quem treina onde, nem quem cadastrou o quê.
 
 ## A academia na hora do treino
 
+> Revisto em 04/12/2026, em proposta: o exercício passa a dizer do que precisa, e a academia, o que tem. Ver [01-aparelhos.md](01-aparelhos.md).
+
 O programa é escrito com exercícios do catálogo, sem máquina. Ao começar um treino:
 1. o app sabe a academia de hoje: a última usada, ou a que a pessoa escolhe;
 2. para cada exercício, se há na academia uma máquina que o serve, usa ela;
@@ -89,6 +91,8 @@ O treinador marca cada exercício como **"aceita equivalente"** (o padrão) ou *
 Sem academia escolhida, tudo funciona como hoje.
 
 ## A carga segue a máquina
+
+> Revisto em 04/12/2026, em proposta: a carga de peso livre vale em qualquer academia, e a pessoa guarda a própria leitura de cada aparelho. Ver [01-aparelhos.md](01-aparelhos.md).
 
 - O histórico guarda o exercício e, quando houver, a máquina (`S.logs[id][].maq`).
 - A sugestão de carga usa o histórico naquela máquina. Sem histórico nela, usa o de outra máquina do mesmo modelo; sem isso, o do exercício em qualquer máquina, e diz que a referência é de outro aparelho.

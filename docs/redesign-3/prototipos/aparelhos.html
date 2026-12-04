@@ -7,9 +7,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&display=swap">
 <style>
-/* Protótipo da revisão de academias e aparelhos (04/12/2026), na direção 3:
-   os tokens e as peças são os do design system (docs/design-system/), e a
-   série é a mesma "uma série por tela" do app. */
+/* Protótipo da revisão de academias e aparelhos (04/12/2026, rodada 2), na
+   direção 3: os tokens e as peças são os do design system
+   (docs/design-system/). O desenho está em docs/catalogo/01-aparelhos.md. */
 :root{
   color-scheme: light;
   --papel:#F6F3EC; --tinta:#0F0F0D; --t2:#56554E; --t3:#77766D; --fio:#DFDACE; --branco:#FFFDF8;
@@ -23,25 +23,31 @@ html,body{margin:0;min-height:100%;background:#E7E3D8;color:var(--tinta);font-fa
 button,input{font:inherit;color:inherit}
 button{border:0;background:none;padding:0;cursor:pointer;text-align:inherit}
 button:focus-visible,input:focus-visible{outline:2.5px solid var(--tinta);outline-offset:3px}
-h1,h2,h3,p{margin:0}
+h1,h2,h3,p,ul,ol{margin:0}
+ul,ol{padding:0;list-style:none}
 .n{font-family:var(--d);font-variant-numeric:tabular-nums}
-.palco{min-height:100vh;display:flex;gap:48px;align-items:center;justify-content:center;padding:32px}
-.lado{max-width:400px}
+.palco{min-height:100vh;display:flex;gap:48px;align-items:flex-start;justify-content:center;padding:32px}
+.lado{max-width:420px;position:sticky;top:24px;max-height:calc(100vh - 48px);overflow-y:auto;scrollbar-width:thin;padding-right:6px}
 .lado h1{font:800 38px/1 var(--d);letter-spacing:-.03em;text-wrap:balance}
-.lado p{color:var(--t2);margin-top:12px;line-height:1.55;text-wrap:pretty}
+.lado > p{color:var(--t2);margin-top:12px;line-height:1.55;text-wrap:pretty;font-size:15px}
 .lado b{color:var(--tinta)}
-.casos{display:grid;gap:6px;margin-top:20px}
-.caso{display:flex;gap:10px;align-items:baseline;padding:10px 14px;border-radius:16px;background:var(--branco);box-shadow:inset 0 0 0 1.5px var(--fio);min-height:44px}
+.cadeia{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin-top:14px;font:700 13px var(--u)}
+.cadeia span{padding:4px 10px;border-radius:99px;background:var(--branco);box-shadow:inset 0 0 0 1.5px var(--fio)}
+.cadeia span:first-child{background:var(--lima);box-shadow:inset 0 0 0 1.5px var(--tinta)}
+.cadeia i{font-style:normal;color:var(--t3)}
+.grupo{font:700 13px var(--u);color:var(--t2);margin:18px 0 6px;letter-spacing:.01em}
+.casos{display:grid;gap:6px}
+.caso{display:flex;gap:10px;align-items:baseline;padding:10px 14px;border-radius:16px;background:var(--branco);box-shadow:inset 0 0 0 1.5px var(--fio);min-height:44px;width:100%}
 .caso[aria-current=true]{background:var(--lima);box-shadow:inset 0 0 0 2px var(--tinta)}
-.caso i{font:700 13px var(--d);font-style:normal;color:var(--t3);flex:none;width:18px}
-.caso span{font-size:14px;line-height:1.35}
-.caso span b{display:block;font-size:15px}
+.caso i{font:700 13px var(--d);font-style:normal;color:var(--t3);flex:none;width:20px}
+.caso span{font-size:14px;line-height:1.35;color:var(--t2)}
+.caso span b{display:block;font-size:15px;color:var(--tinta)}
 .nota{margin-top:16px;padding:14px 16px;border-radius:18px;background:var(--areia);font-size:14px;line-height:1.5;color:var(--t2)}
-.fone{width:392px;height:830px;flex:0 0 auto;border-radius:48px;background:var(--papel);overflow:hidden;position:relative;box-shadow:0 0 0 11px var(--tinta),0 40px 70px -30px rgba(15,15,13,.5);display:flex;flex-direction:column}
+.fone{width:392px;height:830px;flex:0 0 auto;border-radius:48px;background:var(--papel);overflow:hidden;overflow:clip;position:relative;box-shadow:0 0 0 11px var(--tinta),0 40px 70px -30px rgba(15,15,13,.5);display:flex;flex-direction:column;margin-top:8px}
 .trilho{display:none}
 @media (max-width:900px){
   html,body{background:var(--papel)}.palco{padding:0;display:block}.lado{display:none}
-  .fone{width:100%;height:calc(100svh - 56px);border-radius:0;box-shadow:none}
+  .fone{width:100%;height:calc(100svh - 56px);border-radius:0;box-shadow:none;margin:0}
   .trilho{display:flex;gap:6px;overflow-x:auto;padding:8px 12px;height:56px;scrollbar-width:none;background:var(--tinta)}
   .trilho button{flex:none;padding:0 14px;border-radius:99px;background:#2a2a26;color:var(--papel);font-size:13px;font-weight:600;min-height:40px}
   .trilho button[aria-current=true]{background:var(--lima);color:var(--tinta)}
@@ -50,7 +56,40 @@ h1,h2,h3,p{margin:0}
 
 .tela{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
 .tela::-webkit-scrollbar{display:none}
-/* a série */
+
+/* ---------- o Hoje ---------- */
+.bloco{background:var(--lima);border-radius:0 0 34px 34px;padding:8px 20px 20px}
+.l0{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;font:600 13px/1.2 var(--u)}
+.l0 button{min-height:44px;min-width:44px;display:flex;align-items:center;gap:4px;font-weight:700}
+.l0 svg{width:20px;height:20px}
+.q{font:700 14px/1.2 var(--u);margin-top:10px;display:flex;align-items:center;gap:8px}
+.q i{width:9px;height:9px;border-radius:50%;background:var(--tinta)}
+.t{font:800 50px/.92 var(--d);letter-spacing:-.04em;margin-top:6px;text-wrap:balance}
+.t.m{font-size:36px;line-height:.98}
+.a{font-size:16px;line-height:1.4;margin-top:8px}
+.ordem{display:grid;gap:4px;margin-top:10px;font:600 15px/1.3 var(--u)}
+.ordem li{display:flex;gap:8px;align-items:flex-start}
+.ordem li i{font:800 12px/1 var(--d);font-style:normal;flex:none;min-width:22px;padding:4px 0;text-align:center;border-radius:99px;background:var(--tinta);color:var(--lima);margin-top:1px}
+.ordem li.tr span{text-decoration:line-through;color:rgba(15,15,13,.5)}
+.ordem li.no i{background:var(--branco);color:var(--tinta)}
+.acad{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin-top:14px;padding:0 14px;border-radius:22px 22px 0 0;background:rgba(15,15,13,.08);font:700 15px/1.2 var(--u);text-align:left}
+.acad.so{border-radius:22px}
+.acad svg{width:18px;height:18px;flex:none}
+.acad span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.veredito{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:8px 14px;border-radius:0 0 22px 22px;background:rgba(15,15,13,.05);box-shadow:inset 0 1.5px 0 rgba(15,15,13,.08);font:600 14px/1.3 var(--u);text-align:left}
+.veredito .ic{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--branco)}
+.veredito .ic svg{width:15px;height:15px}
+.veredito.falta .ic{background:var(--tinta);color:var(--lima)}
+.veredito span{flex:1}
+.veredito > svg{width:18px;height:18px;flex:none}
+.comecar{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:56px;margin-top:16px;border-radius:99px;background:var(--tinta);color:var(--papel);font:700 18px var(--d)}
+.comecar svg{width:20px;height:20px}
+.saidas{display:flex;gap:18px;flex-wrap:wrap;margin-top:6px}
+.saidas button{font-size:15px;font-weight:600;text-decoration:underline;text-underline-offset:4px;min-height:44px}
+.resto{padding:18px 20px 28px;display:grid;gap:10px}
+.resto div{height:58px;border-radius:22px;background:var(--branco);box-shadow:inset 0 0 0 1.5px var(--fio);display:flex;align-items:center;padding:0 16px;color:var(--t3);font-size:14px}
+
+/* ---------- a série ---------- */
 .serie{background:var(--lima);min-height:100%;padding:6px 20px 24px}
 .topo{display:flex;align-items:center;justify-content:space-between;min-height:48px;font:700 16px var(--d)}
 .topo button{min-width:44px;min-height:44px;display:grid;place-items:center}
@@ -60,88 +99,130 @@ h1,h2,h3,p{margin:0}
 .sers{display:flex;gap:8px;margin:12px 0}
 .sers span{min-width:44px;height:40px;padding:0 12px;border-radius:99px;box-shadow:inset 0 0 0 2px rgba(15,15,13,.35);display:grid;place-items:center;font:700 15px var(--d)}
 .sers span.on{background:var(--branco);box-shadow:inset 0 0 0 2.5px var(--tinta)}
-.fig{height:118px;border-radius:22px;background:var(--branco);display:grid;place-items:center;color:var(--t3);font-size:13px}
-.fig svg{width:46px;height:46px;color:var(--tinta);opacity:.8}
+.fig{height:110px;border-radius:22px;background:var(--branco);display:grid;place-items:center}
+.fig svg{width:46px;height:46px;opacity:.8}
 .nome{font:800 34px/.98 var(--d);letter-spacing:-.035em;margin-top:14px;text-wrap:balance}
+.lugar{font-size:14px;font-weight:600;margin-top:6px;color:rgba(15,15,13,.7)}
 .alvo{font-size:16px;font-weight:600;margin-top:6px}
 /* a linha do aparelho */
 .ap{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;margin:14px 0;padding:9px 12px;border-radius:22px;background:var(--branco);box-shadow:inset 0 0 0 1.5px rgba(15,15,13,.12);text-align:left}
-.ap.pede{background:transparent;box-shadow:inset 0 0 0 2px var(--tinta)}
-.ap.troca{background:var(--branco);box-shadow:inset 0 0 0 2px var(--tinta)}
 .ap .ic{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--areia)}
+.ap .ic.ok{background:var(--menta)}
 .ap .ic svg{width:20px;height:20px}
-.ap .t{flex:1;display:grid;gap:3px}
-.ap .t b{font:700 15px/1.25 var(--u)}
-.ap .t small{font-size:13px;color:var(--t2);line-height:1.3}
+.ap .tx{flex:1;display:grid;gap:4px}
+.ap .tx b{font:700 15px/1.25 var(--u)}
+.ap .tx small{font-size:13px;color:var(--t2);line-height:1.3}
 .ap > svg{flex:none;width:18px;height:18px;color:var(--t2)}
+.ap.duv{flex-wrap:wrap;align-items:flex-start;row-gap:6px}
+.ap.duv .bs{flex-basis:100%;display:flex;gap:8px;padding-left:52px}
 .aj{display:flex;flex-wrap:wrap;gap:4px}.aj i{font-style:normal;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--areia)}
 .selo{display:inline-block;margin-left:4px;padding:1px 8px;border-radius:99px;background:var(--ceu);font:600 12px/1.4 var(--u);vertical-align:1px}
 .aviso{margin:14px 0;padding:14px 16px;border-radius:22px;background:var(--branco);box-shadow:inset 0 0 0 2px var(--tinta)}
 .aviso p{font-size:15px;line-height:1.4}
+.aviso small{display:block;font-size:13px;color:var(--t2);margin-top:6px;line-height:1.35}
 .aviso .bs{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-.pil{min-height:44px;padding:0 16px;border-radius:99px;font-weight:700;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.aviso .opc{display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;border-radius:16px;background:var(--papel)}
+.aviso .opc .tx{flex:1;display:grid;gap:2px}.aviso .opc b{font-size:15px}.aviso .opc small{margin:0}
+.pil{min-height:44px;padding:0 16px;border-radius:99px;font-weight:700;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-align:center}
+.pil svg{width:18px;height:18px}
 .pil.p{background:var(--tinta);color:var(--papel)}
 .pil.c{box-shadow:inset 0 0 0 2px var(--tinta)}
+.pil.l{min-height:44px;padding:0 6px;text-decoration:underline;text-underline-offset:4px}
 /* o par carga · repetições */
 .par{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.cx{background:var(--branco);border-radius:22px;padding:10px 10px 10px;text-align:center}
+.cx{background:var(--branco);border-radius:22px;padding:10px;text-align:center}
 .cx small{display:block;font-size:14px;color:var(--t2);font-weight:500}
 .cx .v{font:800 46px/1.05 var(--d);margin:2px 0 8px}
 .cx .bt{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.cx .bt button{height:48px;border-radius:16px;background:var(--areia);font:700 24px/1 var(--d)}
+.cx .bt button{height:48px;border-radius:16px;background:var(--areia);font:700 24px/1 var(--d);text-align:center}
 .cx .bt button[disabled]{opacity:.35;cursor:default}
-.ref{text-align:center;font-size:14px;font-weight:600;margin-top:10px;min-height:20px}
+.ref{text-align:center;font-size:14px;font-weight:600;margin-top:10px;min-height:20px;line-height:1.35;text-wrap:balance}
 .lim{margin-top:10px;padding:10px 14px;border-radius:16px;background:var(--branco);font-size:14px;line-height:1.4}
 .feito{width:100%;min-height:58px;margin-top:14px;border-radius:99px;background:var(--tinta);color:var(--papel);font:700 20px var(--d);display:flex;align-items:center;justify-content:center;gap:10px}
 .feito svg{width:22px;height:22px}
-/* telas de papel */
+
+/* ---------- telas de papel ---------- */
 .cab{display:flex;align-items:center;gap:4px;min-height:56px;padding:6px 12px 0 6px}
 .cab button{min-width:44px;min-height:44px;display:grid;place-items:center}.cab svg{width:24px;height:24px}
 .cab h1{font:800 26px/1 var(--d);letter-spacing:-.03em;flex:1}
 .pad{padding:4px 20px 28px}
 .p{font-size:15px;line-height:1.45;color:var(--t2);margin:6px 0 14px}
-.sec{font:700 17px var(--d);margin:22px 0 8px;display:flex;justify-content:space-between;align-items:baseline}
+.sec{font:700 17px var(--d);margin:24px 0 2px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .sec small{font:500 13px var(--u);color:var(--t2)}
-.inv{display:flex;align-items:center;gap:12px;min-height:64px;border-top:1.5px solid var(--fio)}
+.secp{font-size:13px;color:var(--t2);margin-bottom:4px}
+.inv{display:flex;align-items:center;gap:12px;min-height:64px;padding:8px 0;border-top:1.5px solid var(--fio)}
 .inv:first-of-type{border-top:0}
-.inv .t{flex:1;display:grid;gap:2px}.inv .t b{font-size:15px}.inv .t small{font-size:13px;color:var(--t2)}
+.inv .ic{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--areia)}
+.inv .ic svg{width:18px;height:18px}
+.inv .tx{flex:1;display:grid;gap:2px;text-align:left;min-height:44px;align-content:center}
+.inv .tx b{font-size:15px}.inv .tx small{font-size:13px;color:var(--t2);line-height:1.3}
+.inv .tx small.o{color:var(--t3)}
 .tg{display:flex;border-radius:99px;box-shadow:inset 0 0 0 1.5px var(--t3);overflow:hidden;flex:none}
 .tg button{min-height:40px;min-width:52px;text-align:center;font-size:14px;font-weight:600}
 .tg button[aria-pressed=true]{background:var(--tinta);color:var(--papel)}
-.add{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:54px;margin-top:18px;border-radius:99px;box-shadow:inset 0 0 0 2px var(--tinta);font-weight:700}
+.resumo{margin-top:4px;padding:14px 16px;border-radius:22px;background:var(--menta)}
+.resumo p{font-size:15px;line-height:1.4}
+.resumo p + p{font-size:14px;margin-top:8px;color:var(--t2)}
+.resumo p + p b{color:var(--tinta)}
+.add{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:54px;margin-top:20px;border-radius:99px;box-shadow:inset 0 0 0 2px var(--tinta);font-weight:700}
 .add svg{width:20px;height:20px}
-/* a folha */
+/* o que o treinador lê */
+.arq{margin-top:14px;border-radius:22px;background:var(--branco);box-shadow:inset 0 0 0 1.5px var(--fio);padding:14px 16px}
+.arq > small{display:block;font:700 13px var(--u);color:var(--t2)}
+.arq h3{font:700 16px var(--d);margin-top:12px}
+.arq p{font-size:14px;line-height:1.45;margin-top:4px;color:var(--t2)}
+.arq p b{color:var(--tinta)}
+.linha-csv{padding:10px 0;border-top:1.5px solid var(--fio);display:grid;gap:3px;font-size:13px;color:var(--t2)}
+.linha-csv:first-of-type{border-top:0}
+.linha-csv b{font-size:14px;color:var(--tinta)}
+.linha-csv span i{font-style:normal;font-weight:700;color:var(--tinta)}
+.novo{display:inline-block;padding:0 6px;border-radius:6px;background:var(--lima);color:var(--tinta);font-weight:700}
+
+/* ---------- a folha ---------- */
 .veu{position:absolute;inset:0;background:rgba(15,15,13,.42);opacity:0;pointer-events:none;transition:opacity .2s}
 .veu.on{opacity:1;pointer-events:auto}
-.folha{position:absolute;left:0;right:0;bottom:0;max-height:88%;overflow-y:auto;background:var(--papel);border-radius:32px 32px 0 0;padding:10px 20px 26px;transform:translateY(105%);transition:transform .32s var(--mola)}
-.folha.on{transform:none}
+.folha{position:absolute;left:0;right:0;bottom:0;max-height:90%;overflow-y:auto;background:var(--papel);border-radius:32px 32px 0 0;padding:10px 20px 26px;transform:translateY(105%);visibility:hidden;transition:transform .32s var(--mola),visibility 0s linear .32s;scrollbar-width:none}
+.folha.on{transform:none;visibility:visible;transition:transform .32s var(--mola),visibility 0s}
 .folha .pega{width:44px;height:5px;border-radius:3px;background:var(--fio);margin:0 auto 14px}
 .folha h2{font:800 30px/1 var(--d);letter-spacing:-.03em;text-wrap:balance}
-.folha .sub{font-size:15px;color:var(--t2);line-height:1.4;margin-top:8px}
-.rot{font-size:14px;font-weight:600;color:var(--t2);margin:18px 0 8px}
+.folha .sub{font-size:15px;color:var(--t2);line-height:1.4;margin-top:8px;text-wrap:pretty}
+.rot{font-size:14px;font-weight:600;color:var(--t2);margin:20px 0 6px}
 .fichas{display:flex;flex-wrap:wrap;gap:8px}
-.ficha{min-height:44px;padding:0 16px;border-radius:99px;box-shadow:inset 0 0 0 1.5px var(--t3);font-weight:600;font-size:15px}
+.ficha{min-height:44px;padding:0 16px;border-radius:99px;box-shadow:inset 0 0 0 1.5px var(--t3);font-weight:600;font-size:15px;display:inline-flex;align-items:center;justify-content:center}
 .ficha[aria-checked=true]{background:var(--lima);box-shadow:inset 0 0 0 2px var(--tinta)}
+.ficha.so{background:var(--branco);cursor:default}
 .op{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;padding:10px 14px;border-radius:22px;background:var(--branco);box-shadow:inset 0 0 0 1.5px var(--fio);margin-top:8px;text-align:left}
+.op.on{box-shadow:inset 0 0 0 2px var(--tinta)}
 .op .ic{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--areia)}.op .ic svg{width:18px;height:18px}
-.op .t{flex:1;display:grid;gap:2px}.op .t b{font-size:15px}.op .t small{font-size:13px;color:var(--t2);line-height:1.35}
+.op .ic.ok{background:var(--menta)}
+.op .ic.nao{background:var(--tinta);color:var(--lima)}
+.op .tx{flex:1;display:grid;gap:2px}.op .tx b{font-size:15px;line-height:1.3}.op .tx small{font-size:13px;color:var(--t2);line-height:1.35}
 .op > svg{width:18px;height:18px;color:var(--t2);flex:none}
+.op.mudo{opacity:.62}
+.est{display:inline-block;padding:1px 8px;border-radius:99px;font:600 12px/1.5 var(--u);margin-right:4px;vertical-align:1px}
+.est.tem{background:var(--menta)}.est.nao{background:var(--tanja)}.est.sei{background:var(--areia)}.est.ind{background:var(--lilas)}
+.chk{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 0;border-top:1.5px solid var(--fio)}
+.chk:first-of-type{border-top:0}
+.chk .tx{flex:1;display:grid;gap:2px}.chk .tx b{font-size:15px}.chk .tx small{font-size:13px;color:var(--t2)}
+.passo{display:flex;align-items:center;gap:6px;margin-top:6px}
+.passo button{width:44px;height:40px;border-radius:12px;background:var(--areia);font:700 20px var(--d);text-align:center}
+.passo b{font:800 22px var(--d);min-width:64px;text-align:center}
+.marca{display:flex;align-items:center;gap:10px;min-height:52px;margin-top:14px;font-size:15px;font-weight:600}
+.marca input{width:22px;height:22px;accent-color:var(--tinta);flex:none}
 .campo{width:100%;min-height:54px;border-radius:18px;border:2px solid var(--tinta);background:var(--branco);padding:0 16px;font-size:17px}
-.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.mini{background:var(--branco);border-radius:18px;padding:8px;text-align:center}
-.mini small{font-size:13px;color:var(--t2);display:block}
-.mini b{font:800 28px/1.2 var(--d);display:block}
-.mini div{display:flex;gap:6px;justify-content:center}.mini div button{width:44px;height:40px;border-radius:12px;background:var(--areia);font:700 20px var(--d)}
 .acoes{display:flex;gap:8px;margin-top:22px}
-.vai{flex:1;display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:99px;background:var(--tinta);color:var(--papel);font:700 18px var(--d)}
-.vai[disabled]{background:rgba(15,15,13,.18);color:var(--t2)}
+.vai{flex:1;display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:99px;background:var(--tinta);color:var(--papel);font:700 18px var(--d);text-align:center;padding:0 16px}
 .alt{display:flex;align-items:center;justify-content:center;min-height:56px;padding:0 20px;border-radius:99px;box-shadow:inset 0 0 0 2px var(--tinta);font-weight:700}
-.saida{display:block;margin-top:14px;font-size:15px;font-weight:600;text-decoration:underline;text-underline-offset:4px;min-height:44px}
-.dado{display:flex;justify-content:space-between;align-items:center;min-height:56px;border-top:1.5px solid var(--fio);font-size:15px}
-.dado:first-of-type{border-top:0}.dado span{color:var(--t2);font-size:13px;display:block}.dado b.n{font-size:20px}
+.saida{display:block;margin-top:10px;font-size:15px;font-weight:600;text-decoration:underline;text-underline-offset:4px;min-height:44px}
+.dado{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:56px;border-top:1.5px solid var(--fio);font-size:15px}
+.dado:first-of-type{border-top:0}.dado > div{flex:1}.dado span{color:var(--t2);font-size:13px;display:block}.dado b.n{font-size:18px;white-space:nowrap}
 .dado button{font-weight:700;text-decoration:underline;text-underline-offset:4px;min-height:44px}
-.toast{position:absolute;left:16px;right:16px;bottom:18px;padding:14px 16px;border-radius:18px;background:var(--tinta);color:var(--papel);font-size:15px;transform:translateY(140%);transition:transform .3s var(--mola)}
-.toast.on{transform:none}
+.origem{margin-top:14px;padding:12px 14px;border-radius:16px;background:var(--areia);font-size:14px;line-height:1.4;color:var(--t2)}
+.origem b{color:var(--tinta)}
+.toast{position:absolute;left:16px;right:16px;bottom:18px;padding:12px 12px 12px 16px;border-radius:18px;background:var(--tinta);color:var(--papel);font-size:15px;line-height:1.35;display:flex;align-items:center;gap:10px;transform:translateY(160%);visibility:hidden;transition:transform .3s var(--mola),visibility 0s linear .3s;z-index:5}
+.toast.on{transform:none;visibility:visible;transition:transform .3s var(--mola),visibility 0s}
+.toast span{flex:1}
+.toast button{flex:none;min-height:44px;padding:0 10px;font-weight:700;color:var(--lima);text-decoration:underline;text-underline-offset:4px}
 </style>
 </head>
 <body>
@@ -149,15 +230,16 @@ h1,h2,h3,p{margin:0}
 <div class="palco">
   <aside class="lado">
     <h1>Aparelhos da academia</h1>
-    <p>A academia tem <b>aparelhos</b>; cada aparelho serve vários exercícios. E cada exercício <b>sabe do que precisa</b>: o supino inclinado com halteres precisa de halteres e de banco regulável. Se a academia já tem as duas coisas marcadas, está resolvido, sem pergunta.</p>
-    <div class="casos" id="casos"></div>
-    <p class="nota">Protótipo navegável: toque na linha do aparelho e nas folhas. A academia (Porão Iconiq), as cargas e os aparelhos são ilustrativos.</p>
+    <p><b>Começa pelo exercício.</b> Cada um sabe do que precisa e qual peça leva a carga: o supino inclinado com halteres precisa de halteres e de banco regulável. A academia diz o que tem, e <b>uma peça marcada responde por todos os exercícios que a usam</b>. O treino resolve sozinho: o que você faz numa academia ensina o app, só para você, e ele só pergunta o que o uso não responde. O registro guarda onde foi, e a carga se lê pela máquina em que foi feita. O treinador recebe tudo.</p>
+    <div class="cadeia" aria-label="A ordem"><span>o exercício</span><i>→</i><span>a academia</span><i>→</i><span>o treino</span><i>→</i><span>o registro</span><i>→</i><span>o treinador</span></div>
+    <div id="casos"></div>
+    <p class="nota">Protótipo navegável: toque nas linhas, nas perguntas e nas folhas. As academias, as cargas e os aparelhos são ilustrativos, e cada caso é uma situação à parte. O desenho, com tudo o que o levantamento achou, está em <b>docs/catalogo/01-aparelhos.md</b>.</p>
   </aside>
   <div class="fone">
     <main class="tela" id="tela"></main>
     <div class="veu" id="veu"></div>
     <section class="folha" id="folha" role="dialog" aria-modal="true" aria-labelledby="ft"></section>
-    <div class="toast" id="toast" role="status"></div>
+    <div class="toast" id="toast" role="status"><span id="toast-t"></span><button id="toast-b" data-a="desfaz" hidden>Desfazer</button></div>
   </div>
 </div>
 <script>
@@ -165,200 +247,438 @@ h1,h2,h3,p{margin:0}
 const I = (d, w) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w||2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ic = { baixo:I('<path d="M6 9.5l6 6 6-6"/>',2.4), menu:I('<path d="M4 7h16M4 12h16M4 17h16"/>',2.2), dir:I('<path d="M9 5.5l6.5 6.5L9 18.5"/>',2.2),
   volta:I('<path d="M15 5.5L8.5 12l6.5 6.5"/>',2.4), ok:I('<path d="M5 12.5l4.5 4.5L19 7.5"/>',2.8), mais:I('<path d="M12 5v14M5 12h14"/>',2.6),
+  seta:I('<path d="M5 12h14M13 6l6 6-6 6"/>',2.4), pin:I('<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0113 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',2.1),
+  ajuste:I('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',2),
   halter:I('<path d="M7 8v8M4 10v4M17 8v8M20 10v4M7 12h10"/>',2.2), polia:I('<circle cx="12" cy="6" r="2.5"/><path d="M12 8.5V20M8 20h8"/>',2.2),
   maq:I('<rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 8h6M9 12h6M9 16h6"/>',2), troca:I('<path d="M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4"/>',2.2),
-  atencao:I('<circle cx="12" cy="12" r="8.5"/><path d="M12 8v5M12 16.2v.2"/>',2.2), banco:I('<path d="M4 15h16M7 15v4M17 15v4M6 15l3-7h7"/>',2.2) };
+  atencao:I('<circle cx="12" cy="12" r="8.5"/><path d="M12 8v5M12 16.2v.2"/>',2.2), banco:I('<path d="M4 15h16M7 15v4M17 15v4M6 15l3-7h7"/>',2.2),
+  smith:I('<path d="M6 3v18M18 3v18M3 9h18"/>',2.2), corpo:I('<circle cx="12" cy="5" r="2"/><path d="M12 7.5v7M8 21l4-6.5 4 6.5M7 11h10"/>',2), duvida:I('<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 014.6 1.3c0 1.7-2.2 2-2.2 3.4M12 16.8v.2"/>',2.1),
+  nao:I('<path d="M7 7l10 10M17 7L7 17"/>',2.6) };
 const vir = v => String(v).replace('.', ',');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-/* os aparelhos do Porão Iconiq (ilustrativos) */
-const ACAD = 'Porão Iconiq';
-const AP = [
-  { id:'smith2', tipo:'smith', n:'Smith 2 (perto do espelho)', serve:['Supino inclinado no Smith','Agachamento no Smith'], barra:15, passo:1.25, aj:['banco 3','trava 9'] },
-  { id:'poliad', tipo:'polia', n:'Polia dupla', serve:['Tríceps acima da cabeça na polia','Rosca bayesiana na polia'], polia:'2:1', passo:5 },
-  { id:'poliap', tipo:'polia', n:'Polia simples da parede', serve:['Pullover na polia alta'], polia:'1:1', passo:2.5, nova:true },
-  { id:'msupino', tipo:'pino', n:'Supino inclinado (Matrix)', serve:['Máquina de supino inclinado'], passo:5 },
-  { id:'flexora', tipo:'pino', n:'Cadeira flexora', serve:['Cadeira flexora sentada'], passo:5, aj:['encosto 4'] },
-  { id:'halteres', tipo:'halteres', n:'Halteres', de:2, ate:40, passo:2 },
-  { id:'barraw', tipo:'barra', n:'Barra W', barra:10 },
-  { id:'banco', tipo:'banco', n:'Banco regulável', qtd:3 },
-  { id:'barrafixa', tipo:'acess', n:'Barra fixa' }
+/* ---------- os dados (ilustrativos) ---------- */
+const PORAO = 'Porão Iconiq', HOTEL = 'Academia do hotel';
+/* as peças e máquinas do Porão, pelo que acontece com a carga */
+const INV = [
+  { g:'livre', id:'halteres', n:'Halteres', d:'de 2 a 40 kg, de 2 em 2', o:'você usou aqui em 27/11', tem:true, ic:'halter' },
+  { g:'livre', id:'barra', n:'Barra e anilhas', d:'barra de 20 kg', o:'marcado por quem treina aqui · confirmado 4 vezes', tem:true, ic:'halter' },
+  { g:'livre', id:'barraw', n:'Barra W', d:'com anilhas · barra de 10 kg', o:'marcado por quem treina aqui', tem:true, ic:'halter' },
+  { g:'livre', id:'kettlebell', n:'Kettlebell', d:'', o:'ninguém marcou ainda', tem:null, ic:'halter' },
+  { g:'banco', id:'bancoreg', n:'Banco regulável', d:'3 bancos', o:'você usou aqui em 27/11', tem:true, ic:'banco' },
+  { g:'banco', id:'bancoreto', n:'Banco reto', d:'', o:'você usou aqui em 25/11', tem:true, ic:'banco' },
+  { g:'banco', id:'barrafixa', n:'Barra fixa', d:'', o:'você usou aqui em 01/12', tem:true, ic:'corpo' },
+  { g:'banco', id:'paralelas', n:'Paralelas', d:'', o:'ninguém marcou ainda', tem:null, ic:'corpo' },
+  { g:'estacao', id:'smith', n:'Smith 2 (perto do espelho)', d:'anilha de cada lado · barra de 15 kg', o:'confirmado 6 vezes · você usou em 02/12', tem:true, ic:'smith' },
+  { g:'estacao', id:'crossover', n:'Crossover', d:'placa · polia 2:1', o:'você usou aqui em 27/11', tem:true, ic:'polia' },
+  { g:'estacao', id:'puxador', n:'Puxador', d:'placa', o:'você usou aqui em 27/11', tem:true, ic:'polia' },
+  { g:'estacao', id:'poliap', n:'Polia simples da parede', d:'placa · polia 1:1', o:'marcada como nova em 03/12', tem:true, nova:true, ic:'polia' },
+  { g:'maquina', id:'extensora', n:'Cadeira extensora', d:'placa', o:'você usou aqui em 02/12', tem:true, ic:'maq' },
+  { g:'maquina', id:'flexora', n:'Cadeira flexora', d:'placa', o:'você usou aqui em 02/12', tem:true, ic:'maq' },
+  { g:'maquina', id:'mesa', n:'Mesa flexora', d:'placa', o:'você usou aqui em 26/11', tem:true, ic:'maq' },
+  { g:'maquina', id:'adutora', n:'Adutora e abdutora', d:'placa · serve 2 exercícios', o:'você usou aqui em 02/12', tem:true, ic:'maq' },
+  { g:'maquina', id:'peck', n:'Peck deck', d:'placa · serve 2 exercícios', o:'você usou aqui em 01/12', tem:true, ic:'maq' },
+  { g:'maquina', id:'legpress', n:'Leg press', d:'placa · serve 2 exercícios', o:'você usou aqui em 24/11', tem:true, ic:'maq' },
+  { g:'maquina', id:'beltsq', n:'Belt squat', d:'anilha de cada lado', o:'você usou aqui em 02/12', tem:true, ic:'maq' },
+  { g:'maquina', id:'pelvica', n:'Elevação pélvica', d:'anilha de cada lado', o:'você usou aqui em 02/12', tem:true, ic:'maq' },
+  { g:'maquina', id:'cavalinho', n:'Remada cavalinho apoiada', d:'', o:'você marcou que não tem em 02/12', tem:false, ic:'maq' }
 ];
-const TIPOS = { smith:'Smith', polia:'Polia', pino:'Máquina de pino', anilha:'Máquina de anilha', sled:'Trenó', halteres:'Halteres', barra:'Barra livre', banco:'Banco', acess:'Acessório' };
-const icTipo = t => t === 'polia' ? ic.polia : t === 'halteres' || t === 'barra' ? ic.halter : t === 'banco' || t === 'acess' ? ic.banco : ic.maq;
-const ap = id => AP.find(a => a.id === id);
+const GRUPOS = [['livre','Peso livre','a carga vale em qualquer academia'], ['banco','Bancos e apoios','não levam carga'], ['estacao','Estações','a carga é daqui; serve todo exercício dela'], ['maquina','Máquinas','a carga é de cada máquina']];
 
-/* os casos */
+/* as folhas de aparelho */
+const AP = {
+  smith: { n:'Smith 2 (perto do espelho)', sub:'Estação · ' + PORAO, aj:['banco 3','trava 9'],
+    dados:[['Como se lê','anilha de cada lado','a barra entra no total'], ['Peso da barra','15 kg','marcado por quem treina aqui']],
+    serveT:'Serve, sem precisar ligar, todo exercício no Smith', serve:['Supino inclinado no Smith','Agachamento no Smith','Terra romeno no Smith'],
+    o:'<b>Confirmado 6 vezes</b> por quem treina aqui. Você usou em 02/12.' },
+  extensora: { n:'Cadeira extensora', sub:'Máquina · ' + PORAO, aj:['encosto 4','rolo 2'],
+    dados:[['Como se lê','placa','o número da pilha'], ['A pilha sobe de','?','ninguém disse ainda']],
+    serveT:'Serve', serve:['Cadeira extensora'], o:'<b>Você usou aqui em 02/12.</b> Confirmada 3 vezes.' },
+  flexoraH: { n:'Cadeira flexora', sub:'Máquina · ' + HOTEL, aj:[], nova:true,
+    dados:[['Como se lê','placa','o número da pilha']],
+    serveT:'Serve', serve:['Cadeira flexora sentada'], o:'<b>Você marcou hoje,</b> na lista do começo. Fica como nova até outra pessoa confirmar.' }
+};
+const PECA = {
+  halteres: { n:'Halteres', sub:'Peso livre · ' + PORAO + ' · a carga vale em qualquer academia', dados:[['Vão de','2 kg'],['até','40 kg'],['de quanto em quanto','2 kg']],
+    usam:['Supino inclinado com halteres','Rosca inclinada com halteres','Encolhimento Kelso apoiado','Elevação lateral com halteres','Rosca martelo','Agachamento búlgaro com halteres'],
+    o:'<b>Você usou aqui em 27/11.</b> O mais pesado que você usou aqui: 30 kg. “Até 40 kg” foi marcado por quem treina aqui.' },
+  bancoreg: { n:'Banco regulável', sub:'Banco · ' + PORAO + ' · não leva carga', dados:[['Quantos','3']],
+    usam:['Supino inclinado com halteres','Supino inclinado no Smith','Rosca inclinada com halteres','Encolhimento Kelso apoiado'], tambem:'Serve também onde o programa pede banco reto.',
+    o:'<b>Você usou aqui em 27/11.</b>' }
+};
+
+/* ---------- os casos ---------- */
 const CASOS = [
-  { k:'maq', n:'Máquina conhecida', d:'O aparelho de sempre, com os seus ajustes. A barra do Smith entra no total.' },
-  { k:'nova', n:'Primeira vez: qual aparelho?', d:'O tipo já vem do exercício. Primeiro os que a academia já tem; criar é o último recurso.' },
-  { k:'equiv', n:'Não tem, mas tem um equivalente', d:'O equivalente do catálogo que existe aqui vira uma opção de um toque.' },
-  { k:'nao', n:'O treinador pediu para não trocar', d:'Sem o aparelho, aviso. Nunca troca sozinho.' },
-  { k:'hal0', n:'Precisa de duas coisas; uma já se sabe', d:'O exercício sabe que precisa de halteres e banco regulável. A academia já tem halteres marcados: só o banco vira pergunta, de um toque, e a resposta vale para todo exercício que usa banco.' },
-  { k:'hal', n:'Tudo marcado: resolvido sozinho', d:'Halteres e banco regulável já marcados aqui: o app não pergunta nada. O “+” sobe no passo do halter daqui.' },
-  { k:'falta', n:'Falta uma das coisas', d:'Sem banco regulável aqui: o app diz o que falta e oferece o que dá para fazer com o que existe.' },
-  { k:'lim', n:'No halter mais pesado', d:'O “+” não sugere carga que não existe; a progressão vai para as repetições.' },
-  { k:'corpo', n:'Peso do corpo', d:'Prancha, mobilidade, dead bug: nenhuma linha de aparelho.' },
-  { k:'folha', n:'A folha do aparelho', d:'Seus ajustes, o que muda a carga, o que ele serve. Corrigir e “não está mais aqui”.' },
-  { k:'inv', n:'Os aparelhos da academia', d:'No topo, quanto do programa dá para fazer aqui e o que falta. Depois, por tipo, com peso livre e acessórios.' }
+  { g:'Antes de começar' },
+  { k:'hoje', n:'O treino de hoje, aqui', d:'No Hoje, antes de começar: o que dá para fazer na academia de hoje e o que não tem, já com a troca da última vez.' },
+  { k:'primeira', n:'Primeira vez numa academia', d:'Só o que o treino de hoje usa: 2 peças e 5 máquinas. Cada resposta fica para quem treina lá. Pular não trava nada.' },
+  { k:'antes', n:'Os treinos de antes', d:'Uma pergunta, uma vez: onde foi o que você registrou antes das academias. Nenhum número muda.' },
+  { g:'Na série' },
+  { k:'hal', n:'Peso livre: resolvido sozinho', d:'Halteres e banco regulável já marcados: nenhuma pergunta. A carga vale em qualquer academia.' },
+  { k:'hal0', n:'Uma peça que ninguém marcou', d:'Ninguém disse se tem banco regulável. Nada a responder: se tiver, é só fazer, e a série ensina o app. “Não tem” leva à troca.' },
+  { k:'falta', n:'Falta uma peça', d:'Sem Smith, o app oferece o equivalente que dá para fazer aqui, conferindo tudo o que ele precisa.' },
+  { k:'maq', n:'Uma estação conhecida', d:'O Smith de sempre, com os seus ajustes e a barra dele no total.' },
+  { k:'outra', n:'A mesma máquina, outra academia', d:'A referência diz de onde veio, e a sugestão não sobe sozinha.' },
+  { k:'pilha', n:'Hora de subir', d:'O app não inventa +2,5: pergunta uma vez de quanto sobe a pilha, e a resposta fica na máquina.' },
+  { k:'lim', n:'No halter mais pesado', d:'O “+” não sugere carga que a academia não tem.' },
+  { k:'troca', n:'Trocar, sabendo o que tem aqui', d:'A folha de trocar de hoje, com o que tem aqui primeiro. A troca é do dia, e o treinador vê.' },
+  { g:'A academia' },
+  { k:'inv', n:'O que tem no Porão Iconiq', d:'Peças e máquinas pelo que acontece com a carga, cada uma com a origem da informação.' },
+  { k:'folha', n:'A folha de uma estação', d:'Como a carga se lê, o que ela serve sem precisar ligar, e “não está mais aqui”.' },
+  { g:'O registro e o treinador' },
+  { k:'treinador', n:'O que o treinador lê', d:'Onde você treina, o que tem lá e, em cada série, a academia, o aparelho e como a carga se lê.' }
 ];
-let caso = 'maq';
-const st = { esc:{}, banco:null, faltaOk:false, carga:{} };
+let caso = 'hoje';
+const st0 = () => ({ trocaSC:false, primeira:{}, halMax:24, antes:null, banco:null, usou:false, trocou:false, passo:null, carga:{}, lembrar:true });
+let st = st0();
+
+/* ---------- o Hoje ---------- */
+const SC = ['Supino inclinado com halteres','Puxada alta pegada neutra','Remada cavalinho apoiada pegada aberta','Elevação lateral na polia bilateral','Encolhimento Kelso apoiado','Rosca martelo'];
+const IB_PECAS = [['halteres','Halteres','Agachamento búlgaro com halteres'], ['banco','Banco','reto ou regulável · Agachamento búlgaro']];
+const IB_MAQ = [['pelvica','Elevação pélvica na máquina'], ['flexora','Cadeira flexora'], ['mesa','Mesa flexora'], ['abdutora','Abdutora'], ['pant','Panturrilha sentada']];
+const IB_NADA = ['Alongamento do flexor do quadril', 'Mobilidade de quadril 90/90', 'Dead bug', 'Prancha lateral'];
+
+function contaPrimeira() {
+  /* conta exercícios: os 4 sem peça já dão; o búlgaro depende de halteres e banco; cada máquina, de si */
+  const r = st.primeira, maq = ['pelvica','flexora','mesa','abdutora','pant'];
+  let da = IB_NADA.length, falta = 0, sabe = 0;
+  if (r.halteres === false || r.banco === false) falta++; else if (r.halteres === true && r.banco === true) da++; else sabe++;
+  maq.forEach(k => { if (r[k] === true) da++; else if (r[k] === false) falta++; else sabe++; });
+  return { da, falta, sabe, total:10, respostas:Object.keys(r).length };
+}
+
+function hoje() {
+  const ehIB = caso === 'primeira';
+  let veredito, titulo, apoio, lista;
+  if (ehIB) {
+    const c = contaPrimeira();
+    titulo = '<h1 class="t m">Glúteo, posterior e quadríceps</h1>'; apoio = '10 exercícios · uns 75 min';
+    lista = ['Elevação pélvica na máquina','Agachamento búlgaro com halteres','Cadeira flexora sentada','Mesa flexora deitada','Abdução de quadril na máquina','Panturrilha sentado','e mais 4: alongamento, mobilidade, dead bug, prancha'];
+    veredito = !c.respostas ? { k:'falta', t:'Primeira vez aqui: o que tem para o treino de hoje?', ic:ic.duvida }
+      : c.sabe ? { k:'falta', t:`Dá para fazer ${c.da} dos 10 · falta saber ${c.sabe}`, ic:ic.duvida }
+      : { k: c.falta ? 'falta' : 'ok', t: c.falta ? `Dá para fazer ${c.da} dos 10 · os outros ${c.total - c.da} vêm com a troca` : 'Dá para fazer os 10 de hoje aqui', ic: c.falta ? ic.troca : ic.ok };
+  } else {
+    titulo = '<h1 class="t">Torso B</h1>'; apoio = '6 exercícios · uns 65 min';
+    lista = SC.slice();
+    veredito = st.trocaSC ? { k:'ok', t:'Dá para fazer os 6 de hoje aqui, com a troca', ic:ic.ok } : { k:'falta', t:'1 não tem aqui: Remada cavalinho apoiada', ic:ic.troca };
+  }
+  const ac = ehIB ? HOTEL : PORAO;
+  const ordem = lista.map((n, i) => {
+    if (!ehIB && i === 2 && st.trocaSC) return `<li class="tr"><i>${i + 1}</i><span>${esc(n)}</span></li><li class="no"><i>${ic.troca.replace('<svg', '<svg width="12" height="12"')}</i><b>Remada convergente com apoio de peito</b></li>`;
+    return `<li><i>${ehIB && i === 6 ? '+' : i + 1}</i><span>${esc(n)}</span></li>`;
+  }).join('');
+  return `<div class="bloco">
+    <div class="l0"><button aria-label="${ehIB ? 'quinta, 3' : 'sexta, 4'} de dezembro, dia de treino. Mudar o tipo do dia">${ehIB ? 'quinta, 3' : 'sexta, 4'} de dezembro · 12h10 · treino ${ic.baixo}</button><button aria-label="Escolher o que aparece">${ic.ajuste}</button></div>
+    <p class="q"><i></i>Treino ${ehIB ? 'IB' : 'SC'}</p>${titulo}<p class="a">${apoio}</p>
+    <ol class="ordem">${ordem}</ol>
+    <button class="acad" data-a="nada" aria-label="Academia de hoje: ${ac}. Trocar">${ic.pin}<span>${ehIB ? 'na' : 'no'} ${ac}</span>${ic.baixo}</button>
+    <button class="veredito ${veredito.k}" data-a="${ehIB ? 'primeira' : 'hoje-aqui'}"><span class="ic">${veredito.ic}</span><span>${esc(veredito.t)}</span>${ic.dir}</button>
+    <button class="comecar" data-a="nada">Começar ${ic.seta}</button>
+    <div class="saidas"><button data-a="nada">Hoje não vou treinar</button><button data-a="nada">Já treinei e não anotei</button></div>
+  </div>
+  <div class="resto" aria-hidden="true"><div>Almoço · 12h30</div><div>Água · 1,2 de 3 L</div></div>`;
+}
 
 /* ---------- a série ---------- */
 const EX = {
-  maq:  { tr:'SA', n:'Supino inclinado no Smith', alvo:'6–10 repetições, sobrando 1', dica:'banco em 30°, descida em 2–3 s', un:'kg por lado', c:35, p:1.25, r:8, ref:'da última vez nesta máquina: 35 kg × 9, 9, 8', apx:'smith2' },
-  nova: { tr:'SB', n:'Crucifixo na polia baixa para alta', alvo:'10–15 repetições, sobrando 1', dica:'bi-set com o de baixo; mãos até a clavícula', un:'kg', c:15, p:2.5, r:12, ref:'da última vez, em outro aparelho: 15 kg × 12', tipo:'polia' },
-  equiv:{ tr:'A', n:'Chest press inclinado convergente', alvo:'6–10 repetições, sobrando 1–2', dica:'escápulas presas, descida controlada', un:'kg', c:60, p:5, r:8, ref:'da última vez: 60 kg × 9, 8, 8', tipo:'pino', eq:'msupino' },
-  nao:  { tr:'IA', n:'Belt squat', alvo:'6–10 repetições, sobrando 1–2', dica:'sem carga na coluna', un:'kg', c:60, p:5, r:8, ref:'exercício novo: sem histórico', tipo:'anilha' },
-  hal0: { tr:'SC', n:'Supino inclinado com halteres', alvo:'8–12 repetições, sobrando 1', dica:'descida em 2–3 s até o alongamento máximo', un:'kg em cada mão', c:0, p:2, r:8, ref:'exercício novo: sem histórico', livre:true, precisa:['halteres','banco'], eq:'msupino' },
-  hal:  { tr:'SC', n:'Supino inclinado com halteres', alvo:'8–12 repetições, sobrando 1', dica:'descida em 2–3 s até o alongamento máximo', un:'kg em cada mão', c:26, p:2, r:10, ref:'da última vez aqui: 26 kg × 11, 10, 9', livre:true, precisa:['halteres','banco'], eq:'msupino' },
-  falta:{ tr:'SC', n:'Supino inclinado com halteres', alvo:'8–12 repetições, sobrando 1', dica:'descida em 2–3 s até o alongamento máximo', un:'kg em cada mão', c:26, p:2, r:10, ref:'da última vez, em outra academia: 26 kg × 11, 10, 9', livre:true, precisa:['halteres','banco'], eq:'msupino' },
-  lim:  { tr:'IA', n:'Stiff com halteres', alvo:'8–12 repetições, sobrando 2', dica:'coluna neutra do início ao fim', un:'kg em cada mão', c:40, p:2, r:12, ref:'da última vez aqui: 40 kg × 12, 12, 12', livre:true, lim:true, precisa:['halteres'] },
-  corpo:{ tr:'IB', n:'Prancha lateral', alvo:'30 s por lado, sobrando 2', dica:'comece pela esquerda', corpo:true }
+  hal:   { tr:'SC', ac:PORAO, n:'Supino inclinado com halteres', alvo:'8–12 repetições, sobrando 1', dica:'descida em 2–3 s até o alongamento máximo', un:'kg em cada mão', c:26, p:2, r:10, ref:'da última vez: 26 kg × 11, 10, 9 · vale em qualquer academia', fig:'halter' },
+  hal0:  { tr:'SC', ac:HOTEL, n:'Supino inclinado com halteres', alvo:'8–12 repetições, sobrando 1', dica:'descida em 2–3 s até o alongamento máximo', un:'kg em cada mão', c:22, p:2, r:10, ref:'da última vez: 26 kg × 11, 10, 9 · aqui os halteres vão até 24 kg', fig:'halter', max:24 },
+  falta: { tr:'SA', ac:HOTEL, n:'Supino inclinado no Smith', alvo:'6–10 repetições, sobrando 1', dica:'banco em 30°, descida em 2–3 s', un:'kg por lado', c:35, p:1.25, r:8, ref:'da última vez, no Porão Iconiq: 35 kg × 9, 9, 8', fig:'smith' },
+  maq:   { tr:'SA', ac:PORAO, n:'Supino inclinado no Smith', alvo:'6–10 repetições, sobrando 1', dica:'banco em 30°, descida em 2–3 s', un:'kg por lado', c:35, p:1.25, r:8, ref:'da última vez neste Smith: 35 kg × 9, 9, 8', fig:'smith' },
+  outra: { tr:'IB', ac:HOTEL, n:'Cadeira flexora sentada', alvo:'10–12 repetições, sobrando 1', dica:'quadril bem encaixado no encosto', un:'kg', c:59, p:2.5, r:11, ref:'da última vez, no Porão Iconiq: 59 kg × 12, 11, 10. É outra máquina: escolha pelo esforço.', fig:'maq' },
+  pilha: { tr:'IA', ac:PORAO, n:'Cadeira extensora', alvo:'10–15 repetições, sobrando 1', dica:'bi-set com a adutora; pausa de 1 s em cima', un:'kg', c:73.5, p:null, r:15, ref:'da última vez nesta máquina: 73,5 kg × 15, 15, 15', fig:'maq' },
+  lim:   { tr:'IB', ac:HOTEL, n:'Agachamento búlgaro com halteres', alvo:'8–12 repetições por perna, sobrando 1–2', dica:'tronco levemente à frente, joelho segue o pé', un:'kg em cada mão', c:24, p:2, r:12, ref:'', fig:'halter', max:24 },
+  troca: { tr:'SC', ac:PORAO, n:'Remada cavalinho apoiada pegada aberta', alvo:'8–12 repetições, sobrando 1', dica:'cotovelos abertos, escápulas juntas no fim', un:'kg por lado', c:0, p:1.25, r:10, ref:'exercício novo: sem histórico', fig:'maq' }
 };
 
+function exAtual() {
+  let e = EX[caso];
+  if (caso === 'falta' && st.trocou) e = Object.assign({}, EX.hal0, { tr:'SA', c:22, max:24, ref:'da última vez: 26 kg × 11, 10, 9 · aqui os halteres vão até 24 kg' });
+  if (caso === 'troca' && st.trocou) e = Object.assign({}, e, st.trocou === 'hr'
+    ? { n:'High row com apoio de peito', c:80, r:9, ref:'da última vez nesta máquina: 80 kg × 9, 9, 8' }
+    : { n:'Remada convergente com apoio de peito', c:70, r:10, ref:'da última vez nesta máquina: 70 kg × 10, 10, 9' });
+  return e;
+}
+
 function linhaAp(e) {
-  if (e.corpo) return '';
-  if (caso === 'maq' || st.esc[caso]) {
-    const a = ap(st.esc[caso] || e.apx);
-    return `<button class="ap" data-a="folha-ap" data-id="${a.id}"><span class="ic">${icTipo(a.tipo)}</span><span class="t"><b>${esc(a.n)}${a.nova ? '<span class="selo">nova</span>' : ''}</b>`
-      + (a.aj ? `<span class="aj">${a.aj.map(x => `<i>${esc(x)}</i>`).join('')}</span>` : `<small>toque para anotar seus ajustes</small>`) + `</span>${ic.dir}</button>`;
+  if (caso === 'hal' || (caso === 'hal0' && (st.banco === true || st.usou))) {
+    const ate = caso === 'hal' ? 40 : 24;
+    return `<button class="ap" data-a="usa"><span class="ic ok">${ic.ok}</span><span class="tx"><b>Dá para fazer aqui</b><span class="aj"><i>halteres até ${ate} kg</i><i>banco regulável</i></span>`
+      + `<small>${caso === 'hal' ? 'você usou os dois aqui em 27/11' : st.usou ? 'você usou o banco aqui hoje · só você sabe' : 'você marcou agora · fica para quem treina aqui'}</small></span>${ic.dir}</button>`;
   }
-  if (e.livre) {
-    const h = ap('halteres'), comBanco = e.precisa.includes('banco');
-    const banco = caso === 'hal0' ? st.banco : caso === 'falta' ? st.faltaOk : true;
-    if (comBanco && banco === null) return `<div class="aviso"><p>Precisa de <b>halteres</b>, que tem aqui, e de <b>banco regulável</b>. Tem banco regulável no ${ACAD}?</p>
-      <div class="bs"><button class="pil p" data-a="banco-tem">${ic.ok} Tem</button><button class="pil c" data-a="banco-nao">Não tem</button></div></div>`;
-    if (comBanco && banco === false) return `<div class="aviso"><p>Aqui não tem <b>banco regulável</b>, e este exercício precisa dele. Com o que tem aqui dá para fazer a <b>${esc(ap(e.eq).n)}</b>, equivalente no catálogo.</p>
-      <div class="bs"><button class="pil p" data-a="usa-equiv">${ic.troca} Usar esta hoje</button><button class="pil c" data-a="banco-tem">Tem sim</button></div></div>`;
-    return `<button class="ap" data-a="halteres"><span class="ic">${ic.ok}</span><span class="t"><b>Dá para fazer aqui</b><span class="aj"><i>halteres ${h.de}–${h.ate} kg, de ${h.passo} em ${h.passo}</i>${comBanco ? '<i>banco regulável · 30°</i>' : ''}</span></span>${ic.dir}</button>`;
-  }
-  if (caso === 'equiv') return `<div class="aviso"><p>Aqui não tem <b>${esc(e.n)}</b>. Tem a <b>${esc(ap(e.eq).n)}</b>, que o catálogo dá como equivalente.</p>
-    <div class="bs"><button class="pil p" data-a="usa-equiv">${ic.troca} Usar esta hoje</button><button class="pil c" data-a="qual">Tem sim</button></div></div>`;
-  if (caso === 'nao') return `<div class="aviso"><p><b>Aqui não tem ${esc(e.n)}.</b> O treinador marcou este exercício como “não trocar”. Faça como estiver ao seu alcance ou pule hoje.</p>
-    <div class="bs"><button class="pil c" data-a="qual">Tem sim</button><button class="pil c" data-a="nada">Pular hoje</button></div></div>`;
-  return `<button class="ap pede" data-a="qual"><span class="ic">${icTipo(e.tipo)}</span><span class="t"><b>Em qual ${TIPOS[e.tipo].toLowerCase()} você faz?</b><small>escolha uma vez · fica lembrado no ${ACAD}</small></span>${ic.dir}</button>`;
+  /* uma peça que ninguém marcou: nada a responder; fazer a série já diz que tem, só para a pessoa */
+  if (caso === 'hal0' && st.banco === null) return `<div class="ap duv"><span class="ic">${ic.duvida}</span><span class="tx"><b>Banco regulável: ninguém marcou aqui</b>
+      <small>Se tiver, é só fazer: a série já conta como “tem”, só para você.</small></span>
+      <div class="bs"><button class="pil c" data-a="banco-nao">Não tem aqui</button></div></div>`;
+  if (caso === 'hal0' && st.banco === false) return `<div class="aviso"><p><b>Sem banco regulável, nada do mesmo movimento dá para fazer aqui.</b> O supino no Smith e o com barra também precisam dele, e o chest press inclinado não tem aqui.</p>
+      <small>Fica marcado que não tem, para quem treina aqui.</small>
+      <div class="bs"><button class="pil p" data-a="abre-troca">${ic.troca} Ver outros de peito</button><button class="pil c" data-a="banco-tem">Tem, sim</button></div></div>`;
+  if (caso === 'falta' && !st.trocou) return `<div class="aviso"><p><b>Aqui não tem Smith.</b> Quem treina aqui marcou, e 2 pessoas confirmaram.</p>
+      <div class="opc"><span class="tx"><b>Supino inclinado com halteres</b><small><span class="est tem">tem aqui</span>halteres até 24 kg · banco regulável</small></span></div>
+      <small>O chest press inclinado convergente, indicado pelo treinador, não tem aqui. O supino com barra precisa de barra, que também não tem.</small>
+      <div class="bs"><button class="pil p" data-a="troca-hal">${ic.troca} Trocar hoje</button><button class="pil c" data-a="smith-tem">Tem, sim</button></div></div>`;
+  if (caso === 'troca' && st.trocou) return `<button class="ap" data-a="nada"><span class="ic">${ic.maq}</span><span class="tx"><b>${st.trocou === 'hr' ? 'High row com apoio de peito' : 'Remada convergente com apoio de peito'}</b>`
+    + `<small>anilha de cada lado · você usou aqui em ${st.trocou === 'hr' ? '20/11' : '27/11'}</small></span>${ic.dir}</button>`;
+  if (caso === 'troca') return `<div class="aviso"><p><b>Aqui não tem esta máquina.</b> Você marcou em 02/12.</p><small>Em 27/11, você trocou por Remada convergente com apoio de peito.</small>
+      <div class="bs"><button class="pil p" data-a="troca-rc">${ic.troca} Trocar de novo</button><button class="pil c" data-a="abre-troca">Ver outras</button></div></div>`;
+  if (caso === 'maq') return `<button class="ap" data-a="folha-ap" data-id="smith"><span class="ic">${ic.smith}</span><span class="tx"><b>Smith 2 (perto do espelho)</b><span class="aj"><i>banco 3</i><i>trava 9</i></span><small>anilha de cada lado · barra de 15 kg</small></span>${ic.dir}</button>`;
+  if (caso === 'outra') return `<button class="ap" data-a="folha-ap" data-id="flexoraH"><span class="ic">${ic.maq}</span><span class="tx"><b>Cadeira flexora<span class="selo">nova</span></b><small>placa · primeira vez nesta máquina · toque para anotar seus ajustes</small></span>${ic.dir}</button>`;
+  if (caso === 'pilha') return `<button class="ap" data-a="folha-ap" data-id="extensora"><span class="ic">${ic.maq}</span><span class="tx"><b>Cadeira extensora</b><span class="aj"><i>encosto 4</i><i>rolo 2</i></span><small>placa${st.passo ? ' · a pilha sobe de ' + vir(st.passo) + ' kg' : ''}</small></span>${ic.dir}</button>`;
+  if (caso === 'lim') return `<button class="ap" data-a="nada"><span class="ic ok">${ic.ok}</span><span class="tx"><b>Dá para fazer aqui</b><span class="aj"><i>halteres até 24 kg</i><i>banco</i></span><small>você marcou hoje, na lista do começo</small></span>${ic.dir}</button>`;
+  return '';
 }
 
 function serie() {
-  const e = EX[caso];
+  const e = exAtual();
+  const passo = caso === 'pilha' ? st.passo : e.p;
   const c = st.carga[caso] != null ? st.carga[caso] : e.c;
-  const h = ap('halteres');
-  const noLim = e.livre && caso !== 'hal0' && c >= h.ate;
-  const nS = e.corpo ? 2 : 4;
-  let par;
-  if (e.corpo) par = `<div class="par"><div class="cx"><small>segundos por lado</small><div class="v n">30</div><div class="bt"><button>−</button><button>+</button></div></div><div class="cx"><small>lado</small><div class="v n" style="font-size:30px;line-height:1.75">esquerdo</div><div class="bt"><button>−</button><button>+</button></div></div></div>`;
-  else par = `<div class="par"><div class="cx"><small>${e.un}</small><div class="v n">${vir(c)}</div><div class="bt"><button data-a="menos" ${c <= 0 ? 'disabled' : ''}>−</button><button data-a="mais" ${noLim ? 'disabled' : ''} aria-label="mais ${vir(e.p)} kg">+</button></div></div>
-    <div class="cx"><small>repetições</small><div class="v n">${e.r}</div><div class="bt"><button>−</button><button>+</button></div></div></div>`;
+  const noLim = e.max != null && c >= e.max;
+  const hora = caso === 'pilha' && !st.passo;
+  const par = `<div class="par"><div class="cx"><small>${e.un}</small><div class="v n">${vir(c)}</div><div class="bt"><button data-a="menos" ${c <= 0 ? 'disabled' : ''} aria-label="menos">−</button><button data-a="mais" ${noLim || (caso === 'pilha' && !passo) ? 'disabled' : ''} aria-label="mais${passo ? ' ' + vir(passo) + ' kg' : ''}">+</button></div></div>
+    <div class="cx"><small>repetições</small><div class="v n">${e.r}</div><div class="bt"><button aria-label="menos">−</button><button aria-label="mais">+</button></div></div></div>`;
+  let pe = '';
+  if (noLim) pe = `<p class="lim"><b>24 kg é o halter mais pesado daqui.</b> O app não sugere carga que não existe. Ajuste o esforço pela descida ou pelas repetições; a referência do Porão continua valendo lá.</p>`;
+  else if (hora) pe = `<div class="aviso"><p><b>Hora de subir:</b> as 3 séries bateram 15. De quanto sobe a pilha desta máquina?</p><small>Fica na máquina, para quem treina aqui. O app não inventa o passo.</small>
+      <div class="bs">${[2.5, 4.5, 5, 7].map(v => `<button class="pil c" data-a="passo" data-v="${v}">${vir(v)} kg</button>`).join('')}</div></div>`;
+  else pe = `<p class="ref">${esc(e.ref || '')}${caso === 'pilha' && st.passo ? ' · hoje, ' + vir(73.5 + st.passo) + ' kg' : ''}</p>`;
+  const extra = caso === 'maq' ? `<p class="ref" style="margin-top:2px">total ${vir(c * 2 + 15)} kg com a barra de 15</p>` : '';
+  const lugar = (caso === 'falta' && st.trocou) ? 'no lugar do Supino inclinado no Smith, só hoje' : (caso === 'troca' && st.trocou) ? 'no lugar da Remada cavalinho apoiada, só hoje' : (e.ac === HOTEL ? 'na ' : 'no ') + e.ac;
   return `<div class="serie">
-    <div class="topo"><button aria-label="Fechar">${ic.baixo}</button><span>Treino ${e.tr} · 12:40</span><button aria-label="Menu">${ic.menu}</button></div>
+    <div class="topo"><button aria-label="Fechar">${ic.baixo}</button><span>Treino ${e.tr} · 12h40</span><button aria-label="Menu">${ic.menu}</button></div>
     <div class="prog">${Array.from({length:18}, (_, i) => `<i class="${i < 3 ? 'f' : ''}"></i>`).join('')}</div>
     <p class="dica"><b>Treinador:</b> ${esc(e.dica)}</p>
-    <div class="sers">${Array.from({length:nS}, (_, i) => `<span class="${i ? '' : 'on'}">${i ? i + 1 : 'série 1'}</span>`).join('')}</div>
-    <div class="fig">${ic.halter}</div>
+    <div class="sers">${Array.from({length:4}, (_, i) => `<span class="${i ? '' : 'on'}">${i ? i + 1 : 'série 1'}</span>`).join('')}</div>
+    <div class="fig">${ic[e.fig]}</div>
     <h1 class="nome">${esc(e.n)}</h1>
+    <p class="lugar">${esc(lugar)}</p>
     <p class="alvo">${esc(e.alvo)}</p>
-    ${e.corpo ? '<div style="height:14px"></div>' : linhaAp(e)}
-    ${par}
-    ${noLim ? `<p class="lim"><b>${h.ate} kg é o halter mais pesado daqui.</b> Para progredir, passe do topo da faixa nas repetições ou desça mais devagar.</p>` : `<p class="ref">${e.ref ? esc(e.ref) + (e.livre && caso !== 'hal0' ? ' · sobe de ' + vir(e.p) + ' em ' + vir(e.p) : '') : ''}</p>`}
-    ${caso === 'maq' ? `<p class="ref" style="margin-top:2px">total ${vir(c * 2 + 15)} kg com a barra de 15</p>` : ''}
-    <button class="feito">${ic.ok} Feito</button>
+    ${linhaAp(e)}
+    ${par}${pe}${extra}
+    <button class="feito" data-a="feito">${ic.ok} Feito</button>
   </div>`;
 }
 
-/* ---------- inventário ---------- */
+/* ---------- o que tem na academia ---------- */
 function inventario() {
-  const grupos = [['Máquinas', ['pino','anilha','sled']], ['Polias', ['polia']], ['Smith e racks', ['smith']], ['Peso livre e acessórios', ['halteres','barra','banco','acess']]];
-  const sub = a => a.tipo === 'halteres' ? `de ${a.de} a ${a.ate} kg, de ${a.passo} em ${a.passo}` : a.tipo === 'barra' ? `${a.barra} kg` : a.tipo === 'banco' ? `${a.qtd} bancos` : a.tipo === 'acess' ? 'peso do corpo, com ou sem cinto de carga' : a.serve ? 'serve ' + a.serve.length + (a.serve.length === 1 ? ' exercício' : ' exercícios') + (a.barra ? ' · barra ' + a.barra + ' kg' : '') + (a.polia ? ' · polia ' + a.polia : '') : '';
-  return `<div class="cab"><button aria-label="Voltar">${ic.volta}</button><h1>${ACAD}</h1></div><div class="pad">
-    <div class="aviso" style="background:var(--menta);box-shadow:none;margin-top:4px"><p><b>Dá para fazer aqui 31 dos 34 exercícios</b> do Força &amp; Hipertrofia.</p>
-      <p style="font-size:14px;margin-top:8px;color:var(--t2)"><b style="color:var(--tinta)">Falta:</b> Belt squat (IA), Mesa flexora deitada (IB).<br><b style="color:var(--tinta)">A confirmar:</b> Encolhimento Kelso apoiado (SC) precisa de banco inclinado com apoio de peito.</p></div>
-    <p class="p">O que quem treina aqui já marcou. Confirme o que você usa; “Não” conta como “não vi mais”, e com três marcas o aparelho sai da lista.</p>
-    ${grupos.map(([t, tipos]) => { const l = AP.filter(a => tipos.includes(a.tipo)); return l.length ? `<h2 class="sec">${t}<small>${l.length}</small></h2>` + l.map(a => `
-      <div class="inv"><span class="ic op" style="all:unset;flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--areia)">${icTipo(a.tipo)}</span>
-        <button class="t" data-a="folha-ap" data-id="${a.id}"><b>${esc(a.n)}${a.nova ? '<span class="selo">nova</span>' : ''}</b><small>${esc(sub(a))}</small></button>
-        <span class="tg" role="group" aria-label="${esc(a.n)}"><button aria-pressed="${a.nova ? 'false' : 'true'}" data-a="tg">Tem</button><button aria-pressed="false" data-a="tg">Não</button></span></div>`).join('') : ''; }).join('')}
-    <button class="add" data-a="adiciona">${ic.mais} Adicionar aparelho</button></div>`;
+  const linha = a => `<div class="inv"><span class="ic">${ic[a.ic]}</span>
+      <button class="tx" data-a="${AP[a.id] ? 'folha-ap' : PECA[a.id] ? 'folha-peca' : 'nada'}" data-id="${a.id}"><b>${esc(a.n)}${a.nova ? '<span class="selo">nova</span>' : ''}</b>${a.d ? `<small>${esc(a.d)}</small>` : ''}<small class="o">${esc(a.o)}</small></button>
+      <span class="tg" role="group" aria-label="${esc(a.n)}"><button aria-pressed="${a.tem === true}" data-a="tg">Tem</button><button aria-pressed="${a.tem === false}" data-a="tg">Não</button></span></div>`;
+  return `<div class="cab"><button aria-label="Voltar">${ic.volta}</button><h1>${PORAO}</h1></div><div class="pad">
+    <div class="resumo"><p><b>Dá para fazer aqui 33 dos 34 exercícios</b> do Força &amp; Hipertrofia.</p>
+      <p><b>Não tem:</b> Remada cavalinho apoiada pegada aberta (SC). Em 27/11, você trocou por Remada convergente com apoio de peito.</p></div>
+    <p class="p">O que quem treina aqui marcou, e o que o app aprendeu dos seus treinos (isso fica só com você). Uma peça marcada vale para todo exercício que a usa.</p>
+    ${GRUPOS.map(([g, t, s]) => { const l = INV.filter(a => a.g === g); return `<h2 class="sec">${t}<small>${l.length}</small></h2><p class="secp">${s}</p>` + l.map(linha).join(''); }).join('')}
+    <button class="add" data-a="adiciona">${ic.mais} Adicionar uma máquina ou estação</button></div>`;
+}
+
+/* ---------- o que o treinador lê ---------- */
+function treinador() {
+  const csv = [
+    ['04/12','Supino inclinado com halteres','26','halter em cada mão',PORAO,'—'],
+    ['03/12','Cadeira flexora sentada','45','placa',HOTEL,'Cadeira flexora'],
+    ['02/12','Supino inclinado no Smith','35','anilha de cada lado, barra de 15 kg',PORAO,'Smith 2'],
+    ['14/11','Leg press','160','placa',PORAO,'— (antes de 02/12; você confirmou o lugar)']
+  ];
+  return `<div class="cab"><button aria-label="Voltar">${ic.volta}</button><h1>O que o treinador lê</h1></div><div class="pad">
+    <p class="p">Pelo MCP e pela pasta do espelho. Os números são os do app, e o que ninguém marcou aparece como “ninguém disse”, nunca como “não tem”.</p>
+    <div class="arq"><small>treino/academias.md <span class="novo">novo</span></small>
+      <h3>Porão Iconiq</h3>
+      <p><b>87 treinos</b>, o último em 04/12. 85 são de antes de 02/12: você confirmou que foram aqui.</p>
+      <p><b>Peso livre:</b> halteres de 2 a 40 kg, de 2 em 2 · barra e anilhas · barra W de 10 kg, com anilhas.</p>
+      <p><b>Bancos e apoios:</b> banco regulável (3) · banco reto · barra fixa. Paralelas: ninguém disse.</p>
+      <p><b>Estações:</b> Smith, barra de 15 kg · crossover, polia 2:1 · puxador · polia simples (nova).</p>
+      <p><b>Máquinas:</b> cadeira extensora (placa; a pilha sobe de 5 kg) · cadeira flexora · mesa flexora · leg press · belt squat · e mais 11.</p>
+      <p><b>Do programa:</b> 33 de 34. Não tem: Remada cavalinho apoiada pegada aberta (SC); em 27/11, trocada por Remada convergente com apoio de peito.</p>
+      <h3>Academia do hotel</h3>
+      <p><b>1 treino</b>, em 03/12. Halteres até 24 kg · banco regulável · cadeira flexora. Não tem: Smith, barra, crossover.</p>
+      <p><b>Do programa:</b> 12 de 34; não tem 9; ninguém disse 13.</p></div>
+    <div class="arq"><small>treino/series.csv · <span class="novo">3 colunas novas</span>: carregamento, academia, aparelho</small>
+      ${csv.map(r => `<div class="linha-csv"><b>${esc(r[1])} · ${r[2]} kg</b><span>${r[0]} · <i>${esc(r[3])}</i></span><span><i>${esc(r[4])}</i> · ${esc(r[5])}</span></div>`).join('')}</div>
+    <div class="arq"><small>A ferramenta do MCP <span class="novo">nova</span></small>
+      <p><b>academias</b>: onde a pessoa treina e o que tem lá, para prescrever o que existe. Lê o mesmo texto do arquivo acima.</p></div>
+  </div>`;
 }
 
 /* ---------- as folhas ---------- */
-function abre(html) { const f = document.getElementById('folha'); f.innerHTML = '<div class="pega"></div>' + html; f.classList.add('on'); document.getElementById('veu').classList.add('on'); const b = f.querySelector('button,input'); if (b) b.focus({preventScroll:true}); }
+function abre(html) { const f = document.getElementById('folha'); f.innerHTML = '<div class="pega"></div>' + html; f.scrollTop = 0; f.classList.add('on'); document.getElementById('veu').classList.add('on'); const b = f.querySelector('button,input'); if (b) b.focus({preventScroll:true}); }
 function fecha() { document.getElementById('folha').classList.remove('on'); document.getElementById('veu').classList.remove('on'); }
-function toast(t) { const el = document.getElementById('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), 2600); }
+let desfazer = null;
+function toast(t, undo) {
+  const el = document.getElementById('toast'); document.getElementById('toast-t').textContent = t;
+  desfazer = undo || null; document.getElementById('toast-b').hidden = !undo;
+  el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), undo ? 6000 : 2800);
+}
 
-function folhaQual(tipo) {
-  const e = EX[caso]; const t = tipo || e.tipo;
-  const ja = AP.filter(a => a.tipo === t);
-  abre(`<h2 id="ft">Em qual ${TIPOS[t].toLowerCase()}?</h2><p class="sub">${esc(e.n)}. A escolha fica lembrada no ${ACAD}.</p>
-    <p class="rot">Tipo</p><div class="fichas" role="radiogroup" aria-label="Tipo">${['smith','polia','pino','anilha','sled','halteres','barra'].map(k => `<button class="ficha" role="radio" aria-checked="${k === t}" data-a="tipo" data-t="${k}">${TIPOS[k]}</button>`).join('')}</div>
-    <p class="rot">${ja.length ? 'Já tem aqui' : 'Ninguém marcou ' + TIPOS[t].toLowerCase() + ' aqui ainda'}</p>
-    ${ja.map(a => `<button class="op" data-a="usa" data-id="${a.id}"><span class="ic">${icTipo(a.tipo)}</span><span class="t"><b>${esc(a.n)}${a.nova ? '<span class="selo">nova</span>' : ''}</b><small>${a.serve ? 'já serve ' + a.serve.map(esc).join(', ') : ''}</small></span>${ic.dir}</button>`).join('')}
-    <p class="rot">${ja.length ? 'É outra' : 'Dê um nome'}</p><input class="campo" id="nome" placeholder="${t === 'polia' ? 'Polia do fundo' : 'Como a academia chama'}" aria-label="Nome do aparelho">
-    <div class="acoes"><button class="vai" data-a="cria" data-t="${t}">Cadastrar</button><button class="alt" data-a="fecha">Agora não</button></div>`);
+function folhaHojeAqui() {
+  const da = [['Supino inclinado com halteres','halteres · banco regulável'], ['Puxada alta pegada neutra','puxador'], ['Elevação lateral na polia bilateral','crossover'], ['Encolhimento Kelso apoiado','halteres · banco regulável'], ['Rosca martelo','halteres']];
+  abre(`<h2 id="ft">O treino de hoje no ${PORAO}</h2><p class="sub">${st.trocaSC ? 'Dá para fazer os 6, com a troca de hoje.' : 'Dá para fazer 5 dos 6. O que não tem aqui já vem com a troca da última vez.'}</p>
+    <p class="rot">${st.trocaSC ? 'Trocado só hoje' : 'Não tem aqui'}</p>
+    <div class="op on"><span class="ic nao">${ic.troca}</span><span class="tx"><b>Remada cavalinho apoiada pegada aberta</b><small>${st.trocaSC ? 'hoje: Remada convergente com apoio de peito · o treinador vê em mudanças' : 'você marcou em 02/12 · em 27/11, trocou por Remada convergente com apoio de peito'}</small></span></div>
+    ${st.trocaSC ? '' : `<div class="acoes" style="margin-top:10px"><button class="vai" data-a="troca-sc">Trocar de novo</button><button class="alt" data-a="nada">Ver outras</button></div>`}
+    <p class="rot">Dá para fazer</p>
+    ${da.map(([n, u]) => `<div class="op mudo"><span class="ic ok">${ic.ok}</span><span class="tx"><b>${esc(n)}</b><small>${esc(u)}</small></span></div>`).join('')}
+    <button class="saida" data-a="nada">Tem a Remada cavalinho, sim</button>
+    <div class="acoes"><button class="vai" data-a="fecha">Começar</button><button class="alt" data-a="fecha">Fechar</button></div>`);
 }
-function folhaHalteres() {
-  const h = ap('halteres');
-  abre(`<h2 id="ft">O que este exercício usa</h2><p class="sub">Halteres e banco regulável. O que está marcado no ${ACAD} vale para todo exercício que usa as mesmas coisas; o “+” sobe no passo do halter daqui.</p>
-    <p class="rot">Os halteres vão</p>
-    <div class="trio">${[['de', h.de, 'kg'], ['até', h.ate, 'kg'], ['de quanto em quanto', h.passo, 'kg']].map(([r, v]) => `<div class="mini"><small>${r}</small><b class="n">${v}</b><div><button aria-label="menos">−</button><button aria-label="mais">+</button></div></div>`).join('')}</div>
-    <p class="rot">Banco regulável</p><div class="fichas" role="radiogroup" aria-label="Banco regulável"><button class="ficha" role="radio" aria-checked="true">Tem</button><button class="ficha" role="radio" aria-checked="false">Não tem</button><button class="ficha" role="radio" aria-checked="false">Não sei</button></div>
-    <p class="rot">Seu ajuste do banco neste exercício</p><input class="campo" value="30°" aria-label="Ajuste do banco">
-    <div class="acoes"><button class="vai" data-a="hal-ok">Guardar</button><button class="alt" data-a="fecha">Agora não</button></div>`);
+
+function folhaPrimeira() {
+  const r = st.primeira, c = contaPrimeira();
+  const tg = (k, n, s) => `<div class="chk"><span class="tx"><b>${esc(n)}</b>${s ? `<small>${esc(s)}</small>` : ''}${k === 'halteres' && r.halteres === true ? `<span class="passo" aria-label="Até quantos kg"><small style="margin-right:4px">até</small><button data-a="max" data-v="-2" aria-label="menos 2 kg">−</button><b class="n">${st.halMax} kg</b><button data-a="max" data-v="2" aria-label="mais 2 kg">+</button></span>` : ''}</span>
+      <span class="tg" role="group" aria-label="${esc(n)}"><button aria-pressed="${r[k] === true}" data-a="resp" data-k="${k}" data-v="1">Tem</button><button aria-pressed="${r[k] === false}" data-a="resp" data-k="${k}" data-v="0">Não</button></span></div>`;
+  abre(`<h2 id="ft">O que tem na ${HOTEL}?</h2><p class="sub">Só o que o treino de hoje usa. Pule o que não souber: nada trava o treino, e cada resposta fica para quem treina aqui.</p>
+    <div class="resumo" style="margin-top:14px"><p><b>${c.sabe ? `Dá para fazer ${c.da} dos 10 · falta saber ${c.sabe}` : `Dá para fazer ${c.da} dos 10`}</b></p>${c.falta ? `<p>Os ${c.total - c.da} que não têm aqui vêm com a troca na hora da série.</p>` : ''}</div>
+    <p class="rot">Peças · cada uma vale para todos os exercícios que a usam</p>${IB_PECAS.map(([k, n, s]) => tg(k, n, s)).join('')}
+    <p class="rot">Máquinas</p>${IB_MAQ.map(([k, n]) => tg(k, n, '')).join('')}
+    <p class="rot">Não precisam de nada</p><p class="sub" style="margin-top:0">${IB_NADA.map(esc).join(' · ')}</p>
+    <div class="acoes"><button class="vai" data-a="primeira-ok">Pronto</button><button class="alt" data-a="fecha">Pular</button></div>`);
 }
+
+function folhaAntes() {
+  abre(`<h2 id="ft">Seus treinos até 02/12 foram no ${PORAO}?</h2>
+    <p class="sub">Nada do que você registrou muda de número. Isto só diz onde foi, para a carga de cada máquina vir do lugar certo.</p>
+    <button class="op" data-a="antes-sim"><span class="ic ok">${ic.ok}</span><span class="tx"><b>Foram todos</b><small>As 85 sessões, as 34 fotos de aparelho e 4 correções de carga de máquina passam a ser do ${PORAO}.</small></span>${ic.dir}</button>
+    <button class="op" data-a="antes-nao"><span class="ic">${ic.duvida}</span><span class="tx"><b>Nem todos</b><small>Ficam como “antes das academias”. A referência diz isso, nunca “outro aparelho”.</small></span>${ic.dir}</button>
+    <p class="rot">As correções que viram a leitura das máquinas de lá</p>
+    <div class="dado"><div>Leg press<span>você corrigiu para placa</span></div><b class="n">placa</b></div>
+    <div class="dado"><div>Panturrilha sentada<span>você corrigiu para anilha, um lado só</span></div><b class="n">1 lado</b></div>
+    <div class="dado"><div>Crucifixo inclinado 45º<span>você corrigiu para anilha de cada lado</span></div><b class="n">por lado</b></div>
+    <div class="dado"><div>Terra romeno no Smith<span>está como barra livre, que soma 20 kg; o Smith de lá tem barra de 15 kg. O app pergunta na próxima vez.</span></div><b class="n">conferir</b></div>
+    <button class="saida" data-a="fecha">Responder depois</button>`);
+}
+
+function folhaTroca(qual) {
+  const op = (n, est, s, a, ind) => `<button class="op${est === 'nao' ? ' mudo' : ''}" data-a="${a}"><span class="ic ${est === 'tem' ? 'ok' : ''}">${est === 'tem' ? ic.ok : est === 'nao' ? ic.nao : ic.duvida}</span><span class="tx"><b>${esc(n)}</b><small>${ind ? '<span class="est ind">indicado pelo treinador</span>' : ''}<span class="est ${est}">${est === 'tem' ? 'tem aqui' : est === 'nao' ? 'não tem aqui' : 'ninguém disse'}</span>${esc(s)}</small></span>${ic.dir}</button>`;
+  if (qual === 'supino') {
+    abre(`<h2 id="ft">Trocar o Supino inclinado com halteres</h2><p class="sub">Só hoje. O treinador vê a troca em mudanças. Sem banco regulável, nada do mesmo movimento dá para fazer na ${HOTEL}.</p>
+      <p class="rot">Outros de peito · outro ângulo</p>
+      ${op('Supino reto com halteres', 'sei', 'precisa de banco reto · última vez: 28 kg × 10', 'nada')}
+      ${op('Crucifixo com halteres', 'sei', 'precisa de banco reto · nunca feito', 'nada')}
+      <button class="saida" style="margin-top:4px" data-a="nada">Ver os 8 outros</button>
+      <p class="rot">Mesmo movimento</p>
+      ${op('Chest press inclinado convergente', 'nao', 'quem treina aqui marcou', 'nada')}
+      ${op('Supino inclinado no Smith', 'nao', 'precisa de Smith e de banco regulável', 'nada')}
+      ${op('Supino inclinado com barra', 'nao', 'precisa de barra e de banco regulável', 'nada')}
+      <button class="saida" data-a="nada">Pular hoje</button>`);
+    return;
+  }
+  abre(`<h2 id="ft">Trocar a Remada cavalinho apoiada</h2><p class="sub">Só hoje. O treinador vê a troca em mudanças. Primeiro o que dá para fazer no ${PORAO}.</p>
+    <p class="rot">Mesmo padrão de movimento</p>
+    ${op('Remada convergente com apoio de peito', 'tem', 'última vez: 70 kg × 10 · você trocou por esta em 27/11', 'troca-rc')}
+    ${op('High row com apoio de peito', 'tem', 'última vez: 80 kg × 9', 'troca-hr')}
+    ${op('Remada na máquina com apoio de peito', 'sei', 'nunca feita', 'nada')}
+    <p class="rot">Outros de costas superiores</p>
+    <button class="saida" style="margin-top:0" data-a="nada">Ver os 9 outros</button>
+    <label class="marca"><input type="checkbox" ${st.lembrar ? 'checked' : ''} data-a="lembrar"> Da próxima vez aqui, sugerir esta troca</label>`);
+}
+
 function folhaAp(id) {
-  const a = ap(id);
-  const dados = a.tipo === 'smith' ? [['Peso da barra', a.barra + ' kg', 'entra no total de cada série']] : a.tipo === 'polia' ? [['Polia', a.polia, a.polia === '2:1' ? 'o peso da pilha vale a metade no cabo' : 'o peso da pilha é o do cabo'], ['Passo da pilha', vir(a.passo) + ' kg', 'o “+” sobe nisso']] : a.passo ? [['Passo da pilha', vir(a.passo) + ' kg', 'o “+” sobe nisso']] : [];
-  abre(`<h2 id="ft">${esc(a.n)}</h2><p class="sub">${TIPOS[a.tipo]} · ${ACAD}${a.nova ? ' · marcada como nova até outra pessoa confirmar' : ''}</p>
-    <p class="rot">Seus ajustes · só você vê</p><div class="fichas">${(a.aj || []).map(x => `<span class="ficha" style="display:inline-flex;align-items:center;background:var(--branco)">${esc(x)}</span>`).join('')}<button class="ficha" data-a="nada">${a.aj ? 'Mudar' : 'Anotar um ajuste'}</button></div>
-    ${dados.length ? `<p class="rot">O que muda a carga · vale para todos</p>${dados.map(([r, v, s]) => `<div class="dado"><div>${r}<span>${s}</span></div><b class="n">${v}</b><button data-a="nada">Corrigir</button></div>`).join('')}` : ''}
-    <p class="rot">Serve</p><div class="fichas">${(a.serve || []).map(x => `<span class="ficha" style="display:inline-flex;align-items:center">${esc(x)}</span>`).join('')}</div>
-    <button class="saida" data-a="nada">Corrigir o nome</button><button class="saida" style="margin-top:0" data-a="nada">Não está mais aqui</button>
+  const a = AP[id];
+  abre(`<h2 id="ft">${esc(a.n)}</h2><p class="sub">${esc(a.sub)}${a.nova ? ' · nova' : ''}</p>
+    <p class="rot">Seus ajustes · só você vê</p><div class="fichas">${a.aj.map(x => `<span class="ficha so">${esc(x)}</span>`).join('')}<button class="ficha" data-a="nada">${a.aj.length ? 'Mudar' : 'Anotar um ajuste'}</button></div>
+    <p class="rot">A carga · vale para todos</p>${a.dados.map(([r, v, s]) => `<div class="dado"><div>${r}<span>${s}</span></div><b class="n">${v}</b><button data-a="nada">${v === '?' ? 'Dizer' : 'Corrigir'}</button></div>`).join('')}
+    <p class="rot">${esc(a.serveT)}</p><div class="fichas">${a.serve.map(x => `<span class="ficha so">${esc(x)}</span>`).join('')}</div>
+    <p class="origem">${a.o} Se alguém corrigir isto, o que você já registrou continua lido como você fez.</p>
+    <button class="saida" data-a="nada">Corrigir o nome</button><button class="saida" style="margin-top:0" data-a="saiu">Não está mais aqui</button>
     <div class="acoes"><button class="vai" data-a="fecha">Pronto</button></div>`);
 }
+
+function folhaPeca(id) {
+  const p = PECA[id];
+  abre(`<h2 id="ft">${esc(p.n)}</h2><p class="sub">${esc(p.sub)}</p>
+    ${p.dados.map(([r, v]) => `<div class="dado"><div>${r}</div><b class="n">${v}</b><button data-a="nada">Corrigir</button></div>`).join('')}
+    <p class="rot">Do seu programa, usam ${p.n === 'Halteres' ? 'os halteres' : 'o banco regulável'}</p><div class="fichas">${p.usam.map(x => `<span class="ficha so">${esc(x)}</span>`).join('')}</div>
+    ${p.tambem ? `<p class="sub">${esc(p.tambem)}</p>` : ''}
+    <p class="origem">${p.o}</p>
+    <button class="saida" data-a="saiu">Não está mais aqui</button>
+    <div class="acoes"><button class="vai" data-a="fecha">Pronto</button></div>`);
+}
+
+function folhaUsa() {
+  abre(`<h2 id="ft">O que este exercício usa</h2><p class="sub">Supino inclinado com halteres, no ${PORAO}. A carga dos halteres vale em qualquer academia.</p>
+    <button class="op" data-a="folha-peca" data-id="halteres"><span class="ic ok">${ic.halter}</span><span class="tx"><b>Halteres · leva a carga</b><small>de 2 a 40 kg, de 2 em 2 · o “+” sobe 2 kg</small></span>${ic.dir}</button>
+    <button class="op" data-a="folha-peca" data-id="bancoreg"><span class="ic ok">${ic.banco}</span><span class="tx"><b>Banco regulável</b><small>3 bancos · você usou aqui em 27/11</small></span>${ic.dir}</button>
+    <p class="rot">Seu ajuste neste exercício · só você vê</p><div class="fichas"><span class="ficha so">banco em 30°</span><button class="ficha" data-a="nada">Mudar</button></div>
+    <div class="acoes"><button class="vai" data-a="fecha">Pronto</button></div>`);
+}
+
 function folhaAdiciona() {
-  abre(`<h2 id="ft">Adicionar aparelho</h2><p class="sub">Aparece para quem treina no ${ACAD}, marcado como novo.</p>
-    <p class="rot">Tipo</p><div class="fichas">${Object.keys(TIPOS).map(k => `<button class="ficha" role="radio" aria-checked="${k === 'pino'}" data-a="tipo-inv">${TIPOS[k]}</button>`).join('')}</div>
-    <p class="rot">Nome</p><input class="campo" placeholder="Remada articulada" aria-label="Nome">
-    <p class="rot">Que exercícios ele serve</p><input class="campo" placeholder="Procurar no catálogo" aria-label="Procurar exercício">
-    <div class="fichas" style="margin-top:10px"><span class="ficha" style="display:inline-flex;align-items:center;background:var(--lima)">Remada apoiada no peito ✕</span></div>
+  abre(`<h2 id="ft">Adicionar ao ${PORAO}</h2><p class="sub">Aparece para quem treina aqui, marcado como novo até outra pessoa confirmar. Peso livre e bancos não se adicionam: marque Tem ou Não na lista.</p>
+    <p class="rot">Uma máquina · procure o exercício que ela serve</p><input class="campo" placeholder="Remada articulada" aria-label="Procurar exercício">
+    <p class="rot">Ou mais uma estação · se aqui tem duas</p>
+    <div class="fichas" role="radiogroup" aria-label="Estação">${['Smith','Polia','Crossover','Puxador'].map(k => `<button class="ficha" role="radio" aria-checked="false" data-a="ficha">${k}</button>`).join('')}</div>
     <div class="acoes"><button class="vai" data-a="fecha">Adicionar</button><button class="alt" data-a="fecha">Voltar</button></div>`);
 }
 
 /* ---------- desenhar e tocar ---------- */
 function desenha() {
-  document.getElementById('tela').innerHTML = caso === 'inv' ? inventario() : serie();
-  const lista = CASOS.map((c, i) => [c, i]);
-  document.getElementById('casos').innerHTML = lista.map(([c, i]) => `<button class="caso" data-caso="${c.k}" aria-current="${c.k === caso}"><i>${i + 1}</i><span><b>${esc(c.n)}</b>${esc(c.d)}</span></button>`).join('');
-  document.getElementById('trilho').innerHTML = lista.map(([c, i]) => `<button data-caso="${c.k}" aria-current="${c.k === caso}">${i + 1}. ${esc(c.n)}</button>`).join('');
+  const tela = document.getElementById('tela');
+  tela.innerHTML = ['hoje','primeira','antes'].includes(caso) ? hoje() : caso === 'inv' ? inventario() : caso === 'treinador' ? treinador() : serie();
+  let i = 0, html = '', trilho = '';
+  CASOS.forEach(c => {
+    if (c.g) { html += `<p class="grupo">${esc(c.g)}</p>`; return; }
+    i++;
+    html += `<button class="caso" data-caso="${c.k}" aria-current="${c.k === caso}"><i>${i}</i><span><b>${esc(c.n)}</b>${esc(c.d)}</span></button>`;
+    trilho += `<button data-caso="${c.k}" aria-current="${c.k === caso}">${i}. ${esc(c.n)}</button>`;
+  });
+  document.getElementById('casos').innerHTML = `<div class="casos">${html}</div>`;
+  document.getElementById('trilho').innerHTML = trilho;
 }
 function vaiPara(k) {
-  fecha(); caso = k;
-  if (k === 'folha') { caso = 'maq'; desenha(); folhaAp('smith2'); return; }
+  fecha(); st = st0();
+  clearTimeout(toast.h); desfazer = null; document.getElementById('toast').classList.remove('on');
+  caso = k === 'folha' ? 'maq' : k;
   desenha(); document.getElementById('tela').scrollTop = 0;
+  if (k === 'folha') folhaAp('smith');
+  else if (k === 'primeira') folhaPrimeira();
+  else if (k === 'antes') folhaAntes();
+  else if (k === 'troca') folhaTroca('cavalinho');
+  marcaCaso(k);
+}
+function marcaCaso(k) {
+  document.querySelectorAll('[data-caso]').forEach(b => b.setAttribute('aria-current', b.dataset.caso === k));
   const t = document.querySelector(`.trilho [data-caso="${k}"]`); if (t) t.scrollIntoView({inline:'center', block:'nearest'});
 }
 document.addEventListener('click', ev => {
   const c = ev.target.closest('[data-caso]'); if (c) { vaiPara(c.dataset.caso); return; }
   if (ev.target.id === 'veu') { fecha(); return; }
   const b = ev.target.closest('[data-a]'); if (!b) return;
-  const a = b.dataset.a, e = EX[caso];
+  const a = b.dataset.a;
+  const atual = document.querySelector('.caso[aria-current=true]'); const k = atual ? atual.dataset.caso : caso;
   if (a === 'fecha') fecha();
-  else if (a === 'qual') folhaQual();
-  else if (a === 'tipo') folhaQual(b.dataset.t);
-  else if (a === 'usa') { st.esc[caso] = b.dataset.id; fecha(); desenha(); toast('Lembrado: no ' + ACAD + ', ' + e.n + ' é na ' + ap(b.dataset.id).n + '.'); }
-  else if (a === 'cria') { const nome = (document.getElementById('nome').value || '').trim(); if (nome.length < 2) { document.getElementById('nome').focus(); toast('Dê um nome de pelo menos duas letras.'); return; }
-    const id = 'novo' + AP.length; AP.push({ id, tipo:b.dataset.t, n:nome, serve:[e.n], nova:true }); st.esc[caso] = id; fecha(); desenha(); toast('Cadastrado. Aparece para quem treina aqui.'); }
-  else if (a === 'usa-equiv') { st.esc[caso] = e.eq; desenha(); toast('Hoje na ' + ap(e.eq).n + '. A carga vem do histórico dela.'); }
-  else if (a === 'halteres') folhaHalteres();
-  else if (a === 'banco-tem') { if (caso === 'falta') st.faltaOk = true; else st.banco = true; desenha(); toast('Marcado: o ' + ACAD + ' tem banco regulável. Vale para todo exercício que usa banco.'); }
-  else if (a === 'banco-nao') { st.banco = false; desenha(); }
-  else if (a === 'hal-ok') { fecha(); toast('Guardado para todo exercício que usa halteres ou banco aqui.'); }
+  else if (a === 'desfaz') { if (desfazer) desfazer(); document.getElementById('toast').classList.remove('on'); }
+  else if (a === 'hoje-aqui') folhaHojeAqui();
+  else if (a === 'troca-sc') { st.trocaSC = true; fecha(); desenha(); marcaCaso(k); toast('Hoje: Remada convergente no lugar da Remada cavalinho. O treinador vê em mudanças.', () => { st.trocaSC = false; desenha(); marcaCaso(k); }); }
+  else if (a === 'primeira') folhaPrimeira();
+  else if (a === 'resp') { st.primeira[b.dataset.k] = b.dataset.v === '1'; const y = document.getElementById('folha').scrollTop; folhaPrimeira(); document.getElementById('folha').scrollTop = y; desenha(); marcaCaso(k); }
+  else if (a === 'max') { st.halMax = Math.max(4, Math.min(60, st.halMax + Number(b.dataset.v))); const y = document.getElementById('folha').scrollTop; folhaPrimeira(); document.getElementById('folha').scrollTop = y; }
+  else if (a === 'primeira-ok') { fecha(); desenha(); marcaCaso(k); const n = Object.keys(st.primeira).length; toast(n ? `${n} ${n === 1 ? 'resposta guardada' : 'respostas guardadas'} para quem treina na ${HOTEL}.` : 'Nada marcado. O app pergunta na hora, se precisar.'); }
+  else if (a === 'antes-sim') { st.antes = true; fecha(); toast('O que foi registrado até 02/12 conta como do ' + PORAO + '. Desfaz em Ajustes.'); }
+  else if (a === 'antes-nao') { st.antes = false; fecha(); toast('O de antes fica como “antes das academias”. Desfaz em Ajustes.'); }
+  else if (a === 'banco-tem') { st.banco = true; desenha(); marcaCaso(k); toast('Tem banco regulável na ' + HOTEL + ', para quem treina aqui. Resolve também a Rosca inclinada, o Kelso e o Supino no Smith.', () => { st.banco = null; desenha(); marcaCaso(k); }); }
+  else if (a === 'banco-nao') { st.banco = false; desenha(); marcaCaso(k); }
+  else if (a === 'feito') {
+    if (caso === 'hal0' && st.banco === null && !st.usou) { st.usou = true; desenha(); marcaCaso(k); toast('Banco regulável anotado para você aqui. Vale também para a Rosca inclinada, o Kelso e o Supino no Smith.'); }
+    else toast('No protótipo, só ilustra.');
+  }
+  else if (a === 'troca-hal') { st.trocou = true; delete st.carga[caso]; desenha(); marcaCaso(k); toast('Hoje: Supino inclinado com halteres no lugar do Smith. O treinador vê em mudanças.', () => { st.trocou = false; delete st.carga[caso]; desenha(); marcaCaso(k); }); }
+  else if (a === 'smith-tem') toast('No protótipo, só ilustra: o Smith entra no ' + HOTEL + ' como novo.');
+  else if (a === 'troca-rc' || a === 'troca-hr') { st.trocou = a === 'troca-hr' ? 'hr' : 'rc'; delete st.carga[caso]; fecha(); desenha(); marcaCaso(k); toast('Hoje: ' + (a === 'troca-hr' ? 'High row com apoio de peito' : 'Remada convergente com apoio de peito') + ' no lugar da Remada cavalinho.' + (st.lembrar ? ' Da próxima vez aqui, o app sugere de novo.' : ''), () => { st.trocou = false; delete st.carga[caso]; desenha(); marcaCaso(k); }); }
+  else if (a === 'abre-troca') folhaTroca(caso === 'hal0' ? 'supino' : 'cavalinho');
+  else if (a === 'lembrar') { st.lembrar = b.checked; }
+  else if (a === 'usa') folhaUsa();
   else if (a === 'folha-ap') folhaAp(b.dataset.id);
+  else if (a === 'folha-peca') folhaPeca(b.dataset.id);
   else if (a === 'adiciona') folhaAdiciona();
-  else if (a === 'mais' || a === 'menos') { const v = (st.carga[caso] != null ? st.carga[caso] : e.c) + (a === 'mais' ? e.p : -e.p); st.carga[caso] = Math.max(0, Math.round(v * 100) / 100); desenha(); }
+  else if (a === 'passo') { st.passo = Number(b.dataset.v); st.carga.pilha = 73.5 + st.passo; desenha(); marcaCaso(k); toast('Na Cadeira extensora, a pilha sobe de ' + vir(st.passo) + ' kg. Fica para quem treina aqui.', () => { st.passo = null; delete st.carga.pilha; desenha(); marcaCaso(k); }); }
+  else if (a === 'mais' || a === 'menos') {
+    const e = exAtual(); const passo = caso === 'pilha' ? st.passo : e.p; if (!passo) return;
+    const base = st.carga[caso] != null ? st.carga[caso] : e.c;
+    let v = base + (a === 'mais' ? passo : -passo); if (e.max != null) v = Math.min(v, e.max);
+    st.carga[caso] = Math.max(0, Math.round(v * 100) / 100); desenha(); marcaCaso(k);
+  }
   else if (a === 'tg') { b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); }
-  else if (a === 'tipo-inv') { b.parentNode.querySelectorAll('.ficha').forEach(x => x.setAttribute('aria-checked', x === b)); }
+  else if (a === 'ficha') { b.parentNode.querySelectorAll('.ficha').forEach(x => x.setAttribute('aria-checked', x === b)); }
+  else if (a === 'saiu') { fecha(); toast('Some da sua lista agora. Sai para todos quando mais alguém disser o mesmo, ou em 60 dias sem confirmação.', () => {}); }
   else if (a === 'nada') toast('No protótipo, só ilustra.');
 });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape') fecha(); });

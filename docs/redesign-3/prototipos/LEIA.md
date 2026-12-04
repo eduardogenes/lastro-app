@@ -19,7 +19,7 @@ abre só na conta em que foi publicado.
 | `treino.html` | 3 · Treino | https://claude.ai/artifact/LxK55rabgpPZNM8d6H9kDU | https://claude.ai/artifact/HvGNaVtdWwEmnNa2JPspXt |
 | `resto.html` | 4 · Dias, Semana, Comida, Compras, Ajustes, primeira vez, estados | https://claude.ai/artifact/RfzhQHzoKHaQyaEZiZ5798 | https://claude.ai/artifact/TPo8peQPGzrdR2QtL4Ccvn |
 | decisões da câmera (fase 1) | página de perguntas ao dono | https://claude.ai/artifact/EntxrWGb8esXjWYsXc5YwL | https://claude.ai/artifact/GDLK3U4pqYHQRcWhFjGTTU |
-| `aparelhos.html` | revisão de academias e aparelhos (04/12/2026): o aparelho na série, peso livre, cadastro e inventário | https://claude.ai/artifact/C5YVg5vqM61J6Vg8ZijLrm | — |
+| `aparelhos.html` | revisão de academias e aparelhos (04/12/2026, rodada 2, em proposta): o exercício sabe do que precisa; o Hoje, a série, a troca, o inventário e o que o treinador lê. Desenho em `docs/catalogo/01-aparelhos.md` | https://claude.ai/artifact/C5YVg5vqM61J6Vg8ZijLrm | — |
 
 Os arquivos daqui são a fonte das duas: se um link não abrir, a conta ativa é
 a outra.
