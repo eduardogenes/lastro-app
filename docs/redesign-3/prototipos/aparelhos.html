@@ -382,7 +382,7 @@ function hoje() {
 /* ---------- a série ---------- */
 const EX = {
   hal:   { tr:'SC', ac:PORAO, n:'Supino inclinado com halteres', alvo:'8–12 repetições, sobrando 1', dica:'descida em 2–3 s até o alongamento máximo', un:'kg em cada mão', c:26, p:2, r:10, ref:'da última vez: 26 kg × 11, 10, 9 · vale em qualquer academia', fig:'halter' },
-  hal0:  { tr:'SC', ac:HOTEL, n:'Supino inclinado com halteres', alvo:'8–12 repetições, sobrando 1', dica:'descida em 2–3 s até o alongamento máximo', un:'kg em cada mão', c:22, p:2, r:10, ref:'da última vez: 26 kg × 11, 10, 9 · aqui os halteres vão até 24 kg', fig:'halter', max:24 },
+  hal0:  { tr:'SC', ac:HOTEL, n:'Supino inclinado com halteres', alvo:'8–12 repetições, sobrando 1', dica:'descida em 2–3 s até o alongamento máximo', un:'kg em cada mão', c:24, p:2, r:10, ref:'da última vez: 26 kg × 11, 10, 9 · aqui os halteres vão até 24 kg', fig:'halter', max:24 },
   falta: { tr:'SA', ac:HOTEL, n:'Supino inclinado no Smith', alvo:'6–10 repetições, sobrando 1', dica:'banco em 30°, descida em 2–3 s', un:'kg por lado', c:35, p:1.25, r:8, ref:'da última vez, no Porão Iconiq: 35 kg × 9, 9, 8', fig:'smith' },
   maq:   { tr:'SA', ac:PORAO, n:'Supino inclinado no Smith', alvo:'6–10 repetições, sobrando 1', dica:'banco em 30°, descida em 2–3 s', un:'kg por lado', c:35, p:1.25, r:8, ref:'da última vez neste Smith: 35 kg × 9, 9, 8', fig:'smith' },
   outra: { tr:'IB', ac:HOTEL, n:'Cadeira flexora sentada', alvo:'10–12 repetições, sobrando 1', dica:'quadril bem encaixado no encosto', un:'kg', c:59, p:2.5, r:11, ref:'da última vez, no Porão Iconiq: 59 kg × 12, 11, 10. É outra máquina: escolha pelo esforço.', fig:'maq' },
@@ -393,7 +393,7 @@ const EX = {
 
 function exAtual() {
   let e = EX[caso];
-  if (caso === 'falta' && st.trocou) e = Object.assign({}, EX.hal0, { tr:'SA', c:22, max:24, ref:'da última vez: 26 kg × 11, 10, 9 · aqui os halteres vão até 24 kg' });
+  if (caso === 'falta' && st.trocou) e = Object.assign({}, EX.hal0, { tr:'SA', c:24, max:24, ref:'da última vez: 26 kg × 11, 10, 9 · aqui os halteres vão até 24 kg' });
   if (caso === 'troca' && st.trocou) e = Object.assign({}, e, st.trocou === 'hr'
     ? { n:'High row com apoio de peito', c:80, r:9, ref:'da última vez nesta máquina: 80 kg × 9, 9, 8' }
     : { n:'Remada convergente com apoio de peito', c:70, r:10, ref:'da última vez nesta máquina: 70 kg × 10, 10, 9' });
@@ -437,7 +437,7 @@ function serie() {
   const par = `<div class="par"><div class="cx"><small>${e.un}</small><div class="v n">${vir(c)}</div><div class="bt"><button data-a="menos" ${c <= 0 ? 'disabled' : ''} aria-label="menos">−</button><button data-a="mais" ${noLim || (caso === 'pilha' && !passo) ? 'disabled' : ''} aria-label="mais${passo ? ' ' + vir(passo) + ' kg' : ''}">+</button></div></div>
     <div class="cx"><small>repetições</small><div class="v n">${e.r}</div><div class="bt"><button aria-label="menos">−</button><button aria-label="mais">+</button></div></div></div>`;
   let pe = '';
-  if (noLim) pe = `<p class="lim"><b>24 kg é o halter mais pesado daqui.</b> O app não sugere carga que não existe. Ajuste o esforço pela descida ou pelas repetições; a referência do Porão continua valendo lá.</p>`;
+  if (noLim && caso === 'lim') pe = `<p class="lim"><b>24 kg é o halter mais pesado daqui.</b> O app não sugere carga que não existe. Ajuste o esforço pela descida ou pelas repetições; a referência do Porão continua valendo lá.</p>`;
   else if (hora) pe = `<div class="aviso"><p><b>Hora de subir:</b> as 3 séries bateram 15. De quanto sobe a pilha desta máquina?</p><small>Fica na máquina, para quem treina aqui. O app não inventa o passo.</small>
       <div class="bs">${[2.5, 4.5, 5, 7].map(v => `<button class="pil c" data-a="passo" data-v="${v}">${vir(v)} kg</button>`).join('')}</div></div>`;
   else pe = `<p class="ref">${esc(e.ref || '')}${caso === 'pilha' && st.passo ? ' · hoje, ' + vir(73.5 + st.passo) + ' kg' : ''}</p>`;
