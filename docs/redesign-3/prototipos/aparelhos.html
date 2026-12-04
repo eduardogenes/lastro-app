@@ -79,7 +79,7 @@ h1,h2,h3,p{margin:0}
 .aviso{margin:14px 0;padding:14px 16px;border-radius:22px;background:var(--branco);box-shadow:inset 0 0 0 2px var(--tinta)}
 .aviso p{font-size:15px;line-height:1.4}
 .aviso .bs{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-.pil{min-height:44px;padding:0 16px;border-radius:99px;font-weight:700;font-size:15px;display:inline-flex;align-items:center;gap:6px}
+.pil{min-height:44px;padding:0 16px;border-radius:99px;font-weight:700;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .pil.p{background:var(--tinta);color:var(--papel)}
 .pil.c{box-shadow:inset 0 0 0 2px var(--tinta)}
 /* o par carga · repetições */
@@ -149,7 +149,7 @@ h1,h2,h3,p{margin:0}
 <div class="palco">
   <aside class="lado">
     <h1>Aparelhos da academia</h1>
-    <p>A academia tem <b>aparelhos</b>; cada aparelho serve vários exercícios. O que o app mostra na série depende do equipamento do exercício: máquina, peso livre ou nada.</p>
+    <p>A academia tem <b>aparelhos</b>; cada aparelho serve vários exercícios. E cada exercício <b>sabe do que precisa</b>: o supino inclinado com halteres precisa de halteres e de banco regulável. Se a academia já tem as duas coisas marcadas, está resolvido, sem pergunta.</p>
     <div class="casos" id="casos"></div>
     <p class="nota">Protótipo navegável: toque na linha do aparelho e nas folhas. A academia (Porão Iconiq), as cargas e os aparelhos são ilustrativos.</p>
   </aside>
@@ -181,10 +181,11 @@ const AP = [
   { id:'flexora', tipo:'pino', n:'Cadeira flexora', serve:['Cadeira flexora sentada'], passo:5, aj:['encosto 4'] },
   { id:'halteres', tipo:'halteres', n:'Halteres', de:2, ate:40, passo:2 },
   { id:'barraw', tipo:'barra', n:'Barra W', barra:10 },
-  { id:'banco', tipo:'banco', n:'Banco regulável', qtd:3 }
+  { id:'banco', tipo:'banco', n:'Banco regulável', qtd:3 },
+  { id:'barrafixa', tipo:'acess', n:'Barra fixa' }
 ];
-const TIPOS = { smith:'Smith', polia:'Polia', pino:'Máquina de pino', anilha:'Máquina de anilha', sled:'Trenó', halteres:'Halteres', barra:'Barra livre', banco:'Banco' };
-const icTipo = t => t === 'polia' ? ic.polia : t === 'halteres' || t === 'barra' ? ic.halter : t === 'banco' ? ic.banco : ic.maq;
+const TIPOS = { smith:'Smith', polia:'Polia', pino:'Máquina de pino', anilha:'Máquina de anilha', sled:'Trenó', halteres:'Halteres', barra:'Barra livre', banco:'Banco', acess:'Acessório' };
+const icTipo = t => t === 'polia' ? ic.polia : t === 'halteres' || t === 'barra' ? ic.halter : t === 'banco' || t === 'acess' ? ic.banco : ic.maq;
 const ap = id => AP.find(a => a.id === id);
 
 /* os casos */
@@ -193,15 +194,16 @@ const CASOS = [
   { k:'nova', n:'Primeira vez: qual aparelho?', d:'O tipo já vem do exercício. Primeiro os que a academia já tem; criar é o último recurso.' },
   { k:'equiv', n:'Não tem, mas tem um equivalente', d:'O equivalente do catálogo que existe aqui vira uma opção de um toque.' },
   { k:'nao', n:'O treinador pediu para não trocar', d:'Sem o aparelho, aviso. Nunca troca sozinho.' },
-  { k:'hal0', n:'Halteres, primeira vez', d:'Uma pergunta por academia: de quanto a quanto e de quanto em quanto. Serve todo exercício com halter.' },
-  { k:'hal', n:'Halteres conhecidos', d:'O passo do “+” é o do halter daqui; o banco é apoio, com o seu ajuste.' },
+  { k:'hal0', n:'Precisa de duas coisas; uma já se sabe', d:'O exercício sabe que precisa de halteres e banco regulável. A academia já tem halteres marcados: só o banco vira pergunta, de um toque, e a resposta vale para todo exercício que usa banco.' },
+  { k:'hal', n:'Tudo marcado: resolvido sozinho', d:'Halteres e banco regulável já marcados aqui: o app não pergunta nada. O “+” sobe no passo do halter daqui.' },
+  { k:'falta', n:'Falta uma das coisas', d:'Sem banco regulável aqui: o app diz o que falta e oferece o que dá para fazer com o que existe.' },
   { k:'lim', n:'No halter mais pesado', d:'O “+” não sugere carga que não existe; a progressão vai para as repetições.' },
   { k:'corpo', n:'Peso do corpo', d:'Prancha, mobilidade, dead bug: nenhuma linha de aparelho.' },
   { k:'folha', n:'A folha do aparelho', d:'Seus ajustes, o que muda a carga, o que ele serve. Corrigir e “não está mais aqui”.' },
-  { k:'inv', n:'Os aparelhos da academia', d:'Por tipo, com o peso livre junto. Adicionar daqui também.' }
+  { k:'inv', n:'Os aparelhos da academia', d:'No topo, quanto do programa dá para fazer aqui e o que falta. Depois, por tipo, com peso livre e acessórios.' }
 ];
 let caso = 'maq';
-const st = { esc:{}, hal:false, carga:{} };
+const st = { esc:{}, banco:null, faltaOk:false, carga:{} };
 
 /* ---------- a série ---------- */
 const EX = {
@@ -209,9 +211,10 @@ const EX = {
   nova: { tr:'SB', n:'Crucifixo na polia baixa para alta', alvo:'10–15 repetições, sobrando 1', dica:'bi-set com o de baixo; mãos até a clavícula', un:'kg', c:15, p:2.5, r:12, ref:'da última vez, em outro aparelho: 15 kg × 12', tipo:'polia' },
   equiv:{ tr:'A', n:'Chest press inclinado convergente', alvo:'6–10 repetições, sobrando 1–2', dica:'escápulas presas, descida controlada', un:'kg', c:60, p:5, r:8, ref:'da última vez: 60 kg × 9, 8, 8', tipo:'pino', eq:'msupino' },
   nao:  { tr:'IA', n:'Belt squat', alvo:'6–10 repetições, sobrando 1–2', dica:'sem carga na coluna', un:'kg', c:60, p:5, r:8, ref:'exercício novo: sem histórico', tipo:'anilha' },
-  hal0: { tr:'SC', n:'Supino inclinado com halteres', alvo:'8–12 repetições, sobrando 1', dica:'descida em 2–3 s até o alongamento máximo', un:'kg em cada mão', c:0, p:2, r:8, ref:'exercício novo: sem histórico', livre:true },
-  hal:  { tr:'SC', n:'Supino inclinado com halteres', alvo:'8–12 repetições, sobrando 1', dica:'descida em 2–3 s até o alongamento máximo', un:'kg em cada mão', c:26, p:2, r:10, ref:'da última vez aqui: 26 kg × 11, 10, 9', livre:true },
-  lim:  { tr:'IA', n:'Stiff com halteres', alvo:'8–12 repetições, sobrando 2', dica:'coluna neutra do início ao fim', un:'kg em cada mão', c:40, p:2, r:12, ref:'da última vez aqui: 40 kg × 12, 12, 12', livre:true, lim:true },
+  hal0: { tr:'SC', n:'Supino inclinado com halteres', alvo:'8–12 repetições, sobrando 1', dica:'descida em 2–3 s até o alongamento máximo', un:'kg em cada mão', c:0, p:2, r:8, ref:'exercício novo: sem histórico', livre:true, precisa:['halteres','banco'], eq:'msupino' },
+  hal:  { tr:'SC', n:'Supino inclinado com halteres', alvo:'8–12 repetições, sobrando 1', dica:'descida em 2–3 s até o alongamento máximo', un:'kg em cada mão', c:26, p:2, r:10, ref:'da última vez aqui: 26 kg × 11, 10, 9', livre:true, precisa:['halteres','banco'], eq:'msupino' },
+  falta:{ tr:'SC', n:'Supino inclinado com halteres', alvo:'8–12 repetições, sobrando 1', dica:'descida em 2–3 s até o alongamento máximo', un:'kg em cada mão', c:26, p:2, r:10, ref:'da última vez, em outra academia: 26 kg × 11, 10, 9', livre:true, precisa:['halteres','banco'], eq:'msupino' },
+  lim:  { tr:'IA', n:'Stiff com halteres', alvo:'8–12 repetições, sobrando 2', dica:'coluna neutra do início ao fim', un:'kg em cada mão', c:40, p:2, r:12, ref:'da última vez aqui: 40 kg × 12, 12, 12', livre:true, lim:true, precisa:['halteres'] },
   corpo:{ tr:'IB', n:'Prancha lateral', alvo:'30 s por lado, sobrando 2', dica:'comece pela esquerda', corpo:true }
 };
 
@@ -223,9 +226,13 @@ function linhaAp(e) {
       + (a.aj ? `<span class="aj">${a.aj.map(x => `<i>${esc(x)}</i>`).join('')}</span>` : `<small>toque para anotar seus ajustes</small>`) + `</span>${ic.dir}</button>`;
   }
   if (e.livre) {
-    if (caso === 'hal0' && !st.hal) return `<button class="ap pede" data-a="halteres"><span class="ic">${ic.halter}</span><span class="t"><b>Os halteres daqui vão até quanto?</b><small>uma vez por academia · serve todo exercício com halter</small></span>${ic.dir}</button>`;
-    const h = ap('halteres');
-    return `<button class="ap" data-a="halteres"><span class="ic">${ic.halter}</span><span class="t"><b>Halteres de ${h.de} a ${h.ate} kg</b><span class="aj"><i>de ${h.passo} em ${h.passo}</i>${e.n.indexOf('inclinado') >= 0 ? '<i>banco 30°</i>' : ''}</span></span>${ic.dir}</button>`;
+    const h = ap('halteres'), comBanco = e.precisa.includes('banco');
+    const banco = caso === 'hal0' ? st.banco : caso === 'falta' ? st.faltaOk : true;
+    if (comBanco && banco === null) return `<div class="aviso"><p>Precisa de <b>halteres</b>, que tem aqui, e de <b>banco regulável</b>. Tem banco regulável no ${ACAD}?</p>
+      <div class="bs"><button class="pil p" data-a="banco-tem">${ic.ok} Tem</button><button class="pil c" data-a="banco-nao">Não tem</button></div></div>`;
+    if (comBanco && banco === false) return `<div class="aviso"><p>Aqui não tem <b>banco regulável</b>, e este exercício precisa dele. Com o que tem aqui dá para fazer a <b>${esc(ap(e.eq).n)}</b>, equivalente no catálogo.</p>
+      <div class="bs"><button class="pil p" data-a="usa-equiv">${ic.troca} Usar esta hoje</button><button class="pil c" data-a="banco-tem">Tem sim</button></div></div>`;
+    return `<button class="ap" data-a="halteres"><span class="ic">${ic.ok}</span><span class="t"><b>Dá para fazer aqui</b><span class="aj"><i>halteres ${h.de}–${h.ate} kg, de ${h.passo} em ${h.passo}</i>${comBanco ? '<i>banco regulável · 30°</i>' : ''}</span></span>${ic.dir}</button>`;
   }
   if (caso === 'equiv') return `<div class="aviso"><p>Aqui não tem <b>${esc(e.n)}</b>. Tem a <b>${esc(ap(e.eq).n)}</b>, que o catálogo dá como equivalente.</p>
     <div class="bs"><button class="pil p" data-a="usa-equiv">${ic.troca} Usar esta hoje</button><button class="pil c" data-a="qual">Tem sim</button></div></div>`;
@@ -262,9 +269,11 @@ function serie() {
 
 /* ---------- inventário ---------- */
 function inventario() {
-  const grupos = [['Máquinas', ['pino','anilha','sled']], ['Polias', ['polia']], ['Smith e racks', ['smith']], ['Peso livre e bancos', ['halteres','barra','banco']]];
-  const sub = a => a.tipo === 'halteres' ? `de ${a.de} a ${a.ate} kg, de ${a.passo} em ${a.passo}` : a.tipo === 'barra' ? `${a.barra} kg` : a.tipo === 'banco' ? `${a.qtd} bancos` : a.serve ? 'serve ' + a.serve.length + (a.serve.length === 1 ? ' exercício' : ' exercícios') + (a.barra ? ' · barra ' + a.barra + ' kg' : '') + (a.polia ? ' · polia ' + a.polia : '') : '';
+  const grupos = [['Máquinas', ['pino','anilha','sled']], ['Polias', ['polia']], ['Smith e racks', ['smith']], ['Peso livre e acessórios', ['halteres','barra','banco','acess']]];
+  const sub = a => a.tipo === 'halteres' ? `de ${a.de} a ${a.ate} kg, de ${a.passo} em ${a.passo}` : a.tipo === 'barra' ? `${a.barra} kg` : a.tipo === 'banco' ? `${a.qtd} bancos` : a.tipo === 'acess' ? 'peso do corpo, com ou sem cinto de carga' : a.serve ? 'serve ' + a.serve.length + (a.serve.length === 1 ? ' exercício' : ' exercícios') + (a.barra ? ' · barra ' + a.barra + ' kg' : '') + (a.polia ? ' · polia ' + a.polia : '') : '';
   return `<div class="cab"><button aria-label="Voltar">${ic.volta}</button><h1>${ACAD}</h1></div><div class="pad">
+    <div class="aviso" style="background:var(--menta);box-shadow:none;margin-top:4px"><p><b>Dá para fazer aqui 31 dos 34 exercícios</b> do Força &amp; Hipertrofia.</p>
+      <p style="font-size:14px;margin-top:8px;color:var(--t2)"><b style="color:var(--tinta)">Falta:</b> Belt squat (IA), Mesa flexora deitada (IB).<br><b style="color:var(--tinta)">A confirmar:</b> Encolhimento Kelso apoiado (SC) precisa de banco inclinado com apoio de peito.</p></div>
     <p class="p">O que quem treina aqui já marcou. Confirme o que você usa; “Não” conta como “não vi mais”, e com três marcas o aparelho sai da lista.</p>
     ${grupos.map(([t, tipos]) => { const l = AP.filter(a => tipos.includes(a.tipo)); return l.length ? `<h2 class="sec">${t}<small>${l.length}</small></h2>` + l.map(a => `
       <div class="inv"><span class="ic op" style="all:unset;flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--areia)">${icTipo(a.tipo)}</span>
@@ -290,7 +299,7 @@ function folhaQual(tipo) {
 }
 function folhaHalteres() {
   const h = ap('halteres');
-  abre(`<h2 id="ft">Os halteres do ${ACAD}</h2><p class="sub">Uma vez por academia. Serve todo exercício com halter, e o “+” passa a subir no passo daqui.</p>
+  abre(`<h2 id="ft">O que este exercício usa</h2><p class="sub">Halteres e banco regulável. O que está marcado no ${ACAD} vale para todo exercício que usa as mesmas coisas; o “+” sobe no passo do halter daqui.</p>
     <p class="rot">Os halteres vão</p>
     <div class="trio">${[['de', h.de, 'kg'], ['até', h.ate, 'kg'], ['de quanto em quanto', h.passo, 'kg']].map(([r, v]) => `<div class="mini"><small>${r}</small><b class="n">${v}</b><div><button aria-label="menos">−</button><button aria-label="mais">+</button></div></div>`).join('')}</div>
     <p class="rot">Banco regulável</p><div class="fichas" role="radiogroup" aria-label="Banco regulável"><button class="ficha" role="radio" aria-checked="true">Tem</button><button class="ficha" role="radio" aria-checked="false">Não tem</button><button class="ficha" role="radio" aria-checked="false">Não sei</button></div>
@@ -342,7 +351,9 @@ document.addEventListener('click', ev => {
     const id = 'novo' + AP.length; AP.push({ id, tipo:b.dataset.t, n:nome, serve:[e.n], nova:true }); st.esc[caso] = id; fecha(); desenha(); toast('Cadastrado. Aparece para quem treina aqui.'); }
   else if (a === 'usa-equiv') { st.esc[caso] = e.eq; desenha(); toast('Hoje na ' + ap(e.eq).n + '. A carga vem do histórico dela.'); }
   else if (a === 'halteres') folhaHalteres();
-  else if (a === 'hal-ok') { st.hal = true; fecha(); desenha(); toast('Guardado para todo exercício com halter aqui.'); }
+  else if (a === 'banco-tem') { if (caso === 'falta') st.faltaOk = true; else st.banco = true; desenha(); toast('Marcado: o ' + ACAD + ' tem banco regulável. Vale para todo exercício que usa banco.'); }
+  else if (a === 'banco-nao') { st.banco = false; desenha(); }
+  else if (a === 'hal-ok') { fecha(); toast('Guardado para todo exercício que usa halteres ou banco aqui.'); }
   else if (a === 'folha-ap') folhaAp(b.dataset.id);
   else if (a === 'adiciona') folhaAdiciona();
   else if (a === 'mais' || a === 'menos') { const v = (st.carga[caso] != null ? st.carga[caso] : e.c) + (a === 'mais' ? e.p : -e.p); st.carga[caso] = Math.max(0, Math.round(v * 100) / 100); desenha(); }
